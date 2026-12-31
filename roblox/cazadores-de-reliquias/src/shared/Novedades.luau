@@ -28,6 +28,16 @@ local Novedades: { { Novedad } } = {
 		{ icono = "Nivel", titulo = "Ahora miden tu nivel", texto = "Si llegas con más nivel que un jefe, contra ti aguanta más y pega más fuerte. También te paga más." },
 		{ icono = "Cofre", titulo = "Cofres más difíciles", texto = "Las reliquias salen mucho menos y cada cofre tarda más en llenarse otra vez. Lo raro ahora sí es raro." },
 	},
+	{ -- las mascotas
+		{ icono = "Huella", titulo = "Ya hay mascotas", texto = "Vence a un jefe y su cría se va contigo. Las de los jefes que ya venciste te esperan en el menú." },
+		{ icono = "CriaFenix", titulo = "Te mejoran y pelean contigo", texto = "Cada una te sube algo distinto y le pega al enemigo que tú golpeas. Escoge la tuya en MASCOTAS." },
+		{ icono = "CriaDragon", titulo = "Crecen", texto = "Vuelve a vencer a su jefe y tu mascota sube de nivel: más grande y más fuerte, hasta el nivel 5." },
+	},
+	{ -- Dagas y Marea
+		{ icono = "Dagas", titulo = "Dagas del Escarabajo", texto = "Arma nueva: una hoja en cada mano y el combo más rápido de todos. Sale en los cofres." },
+		{ icono = "Marea", titulo = "Reliquia de la Marea", texto = "Poder nuevo: un remolino, una ola que montas y una ballena de agua. Sale en los cofres." },
+		{ icono = "Sombra", titulo = "Cambia quién le gana a quién", texto = "La Marea le gana al Fuego y al Fénix. El Eclipse ahora le gana a la Marea, ya no al Fuego." },
+	},
 }
 
 return Novedades

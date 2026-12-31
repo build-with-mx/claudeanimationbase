@@ -59,6 +59,7 @@ export type Entidad = {
 	practica: boolean?, -- un muñeco del refugio: se le pega sin salir de ahí
 	alTocar: ((a: Entidad) -> ())?, -- no es alguien a quien lastimar, sino una cosa que responde al golpe (una campana)
 	cuerpo: { Vector3 }?, -- jefes muy largos: por dónde pasa su cuerpo, además de su posición (el cuello tendido hasta la cabeza)
+	blanco: Entidad?, blancoDesde: number, -- a qué enemigo le pegó por última vez, y cuándo: contra ése va su mascota
 }
 
 export type Golpe = {
@@ -74,12 +75,15 @@ export type Golpe = {
 	frena: number?, -- segundos que deja más lento, además de su efecto (golpes seguidos)
 	fuerte: boolean?, -- es el cuarto golpe seguido: se dibuja más grande
 	rework: number?, -- el del ataque: de qué color revienta sobre quien lo recibe
+	con: string?, -- con qué se dio, si no fue con una reliquia (la mascota)
 }
 
 local Combate = {}
 Combate.entidades = {} :: { [Entidad]: boolean }
 -- La reliquia gana experiencia con el daño que hace (lo conecta Jugadores).
 Combate.alDanar = nil :: ((j: Player, familia: string, vida: number) -> ())?
+-- Lo que quita tu mascota se anota aparte: cuenta como tuyo para el premio, pero ninguna reliquia aprende con eso.
+Combate.MASCOTA = "Mascota"
 -- Alguien se quitó justo antes de que le dieran (lo conecta Jugadores).
 Combate.alEsquivar = nil :: ((j: Player, de: Entidad) -> ())?
 -- ¿Van del mismo lado? Entonces no se hacen daño (lo conecta Fiesta).
@@ -94,7 +98,7 @@ function Combate.anotar(b: Entidad, a: Entidad?, con: string?, vida: number)
 	local suyos = b.usos[j] or {}
 	suyos[con] = (suyos[con] or 0) + vida
 	b.usos[j] = suyos
-	if Combate.alDanar then
+	if Combate.alDanar and con ~= Combate.MASCOTA then
 		Combate.alDanar(j, con, vida)
 	end
 end
@@ -156,7 +160,7 @@ function Combate.nueva(datos: {
 		mover = datos.mover, pesado = datos.pesado, arena = datos.arena, cortina = datos.cortina, defensa = datos.defensa, nivel = datos.nivel, jefe = datos.jefe,
 		lento = 0, aturdido = 0, sinControl = 0, invulnerable = 0, rueda = 0, ruedaJ = 0, justa = 0, escudo = 0, arde = 0, ardeDano = 0, ardeDe = nil, ardeCon = nil,
 		brasas = {}, porCurar = 0, porCurarDesde = -100, vuelta = 0,
-		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0,
+		usos = {}, golpeado = -100, peleando = -100, encima = 0, encimaHasta = 0, blanco = nil, blancoDesde = -100,
 	}
 	Combate.entidades[e] = true
 	return e
@@ -179,6 +183,8 @@ local function donde(b: Entidad, cerca: Vector3): Vector3?
 	end
 	return mejor
 end
+
+Combate.donde = donde
 
 function Combate.quitar(e: Entidad)
 	Combate.entidades[e] = nil
@@ -405,6 +411,9 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	end
 
 	b.golpeado = ahora
+	if a and a.jugador and not b.jugador and not golpe.con then
+		a.blanco, a.blancoDesde = b, ahora
+	end
 	if entreJugadores and a then
 		if ahora - b.peleando > Config.PvP.EnCombate then
 			b.usos = {} -- es otra pelea: lo de antes ya no cuenta
@@ -434,10 +443,12 @@ function Combate.golpear(a: Entidad?, b: Entidad, base: number, golpe: Golpe): n
 	Combate.efecto("dano", pos, {
 		pos = pos + Vector3.new(0, b.radio + 2, 0), cantidad = dano, ventaja = ventaja,
 		familia = familia, quien = b.jugador and b.jugador.UserId, abierto = abierto or nil, fuerte = golpe.fuerte, radio = b.radio,
-		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework,
+		de = if a and a.jugador then a.jugador.UserId else nil, rework = golpe.rework, mascota = golpe.con == Combate.MASCOTA or nil,
 	})
-	b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
-	b.quitarVida(leQuita(a, b, dano), a, familia) -- al final: puede morir y desaparecer
+	if not golpe.con then -- lo que pega tu mascota no cambia cómo cae: cae como lo venías golpeando
+		b.despierto = if (golpe.rework or 0) >= Habilidades.CAMBIA then familia else nil
+	end
+	b.quitarVida(leQuita(a, b, dano), a, familia, golpe.con) -- al final: puede morir y desaparecer
 	return dano
 end
 
@@ -721,6 +732,7 @@ end
 -- lo pagarían a la que trae ahora—, ni el fuego que dejó, ni lo que lanzó y todavía vuela, ni el ataque que iba a la mitad.
 function Combate.olvidar(a: Entidad)
 	a.vuelta += 1
+	a.blanco = nil
 	local j = a.jugador
 	for b in Combate.entidades do
 		if j then

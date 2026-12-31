@@ -29,19 +29,20 @@ for f, x in Hab.Familias do
 	revisar(f .. ": 4 habilidades y ventajas que cuadran", #x.habilidades == 4 and (if x.origen == "pase" then a == nil and b == nil else a and b and a.debilContra == f and b.fuerteContra == f and a.tipo == x.tipo))
 end
 -- daño por segundo en papel (sin suerte de por medio): lo que se compra no puede pegar más que lo que se gana
-local porSegundo, sumas = {}, { arma = 0, poder = 0 }
+local porSegundo, sumas, cuantas = {}, { arma = 0, poder = 0 }, { arma = 0, poder = 0 }
 for f, x in Hab.Familias do
 	porSegundo[f] = 0
 	for _, h in x.habilidades do porSegundo[f] += h.dano * (h.golpes or 1) / h.espera end
 	sumas[x.tipo] += porSegundo[f]
+	cuantas[x.tipo] += 1
 end
 for f, x in Hab.Familias do
 	if x.origen == "pase" then
-		local r = porSegundo[f] / (sumas[x.tipo] / 7)
+		local r = porSegundo[f] / (sumas[x.tipo] / cuantas[x.tipo])
 		revisar(f .. " (de pago) no pega más que el promedio", r <= 1, string.format("%.0f%%", r * 100))
 	end
 end
-revisar("Ataques en total (14 reliquias × 4)", total == 56 and #Hab.Orden == 14, total)
+revisar("Cuatro ataques por reliquia, la mitad armas y la mitad poderes", total == 4 * #Hab.Orden and cuantas.arma == cuantas.poder, `{total} ataques de {#Hab.Orden} reliquias`)
 local poses = {}
 for f, x in Hab.Familias do for i, h in x.habilidades do if not h.pose then table.insert(poses, f .. i) end end end
 revisar("Cada ataque tiene su animación", #poses == 0, table.concat(poses, " "))

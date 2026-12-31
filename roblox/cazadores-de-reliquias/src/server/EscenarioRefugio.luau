@@ -146,7 +146,7 @@ local function invisible(nombre: string, tam: Vector3, cf: CFrame, choca: boolea
 	return p
 end
 
--- Altar del refugio: aquí se elige qué poder vive en ti. Seis cristales, uno por poder.
+-- Altar del refugio: aquí se elige qué poder vive en ti. Un cristal por cada poder que no es de un pase.
 local ALTAR = V(-28, 0, 0)
 EscenarioRefugio.ALTAR = ALTAR
 local function altarPoderes()
@@ -158,12 +158,16 @@ local function altarPoderes()
 	local gema = adorno(pieza("GemaAltar", Vector3.new(1.7, 1.7, 1.7), CFrame.new(ALTAR + Vector3.new(0, 6, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(35)), magia, Enum.Material.Neon))
 	luz(gema, magia, 26, 2)
 	aviso(mesa, "Vincular", "Elegir poder", "Altar de poderes", "Altar")
-	local i = 0
+	local poderes = {}
 	for _, familia in Habilidades.Orden do
 		local f = Habilidades.Familias[familia]
 		if f.tipo == "poder" and f.origen ~= "pase" then
-			local a = i / 6 * math.pi * 2 + math.pi / 6
-			i += 1
+			table.insert(poderes, f)
+		end
+	end
+	for i, f in poderes do
+		do
+			local a = (i - 1) / #poderes * math.pi * 2 + math.pi / 6
 			local pos = ALTAR + Vector3.new(math.cos(a) * 8.4, 0, math.sin(a) * 8.4)
 			Obra.traje("Fuste", CFrame.new(pos) * CFrame.Angles(0, -a, 0), Vector3.new(0.3, 0.34, 0.3), f.color, function()
 				pieza("Pilarcito", Vector3.new(1.8, 3.4, 1.8), CFrame.new(pos + Vector3.new(0, 1.7, 0)), PIEDRA_OSCURA, Enum.Material.Slate)

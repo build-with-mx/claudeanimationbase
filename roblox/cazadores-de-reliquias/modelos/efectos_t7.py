@@ -71,12 +71,15 @@ def cortina_lengua():
 
 
 # ---------------------------------------------------------------- las caras
+COLUMNAS = 16  # las de la lámina de iconos: la misma que en iconos.py
+
+
 def _casilla(nombre):
     orden = [x["nombre"] for x in sorted(json.load(open(os.path.join(AQUI, "datos/iconos_lista.json"), encoding="utf-8")), key=lambda x: x["celda"])]
     i = orden.index(nombre)
     im = Image.open(os.path.join(AQUI, "imagenes/Iconos.png")).convert("RGBA")
-    n = im.width // 12
-    x, y = i % 12 * n, i // 12 * n
+    n = im.width // COLUMNAS
+    x, y = i % COLUMNAS * n, i // COLUMNAS * n
     return np.asarray(im.crop((x, y, x + n, y + n)).resize((32, 32), Image.NEAREST), float) / 255
 
 

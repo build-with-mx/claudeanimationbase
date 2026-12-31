@@ -103,10 +103,15 @@ export type Dano = {
 	radio: number?, -- lo que mide de ancho quien lo recibe
 	brasa: boolean?, -- no fue un golpe: sigue ardiendo
 	rework: number?, -- el del ataque que lo dio
+	mascota: boolean?, -- lo dio una mascota
 }
 -- `ajeno`: ni lo diste tú ni te lo dieron. El número sale chiquito y pálido, y sin más: los tuyos son los que cuentan.
 function Efectos.dano(d: Dano, aMi: boolean, ajeno: boolean?)
 	local pos, cantidad, ventaja, abierto, fuerte = d.pos, d.cantidad, d.ventaja, d.abierto, d.fuerte
+	if d.mascota then -- chiquito y turquesa: los que cuentan son los tuyos
+		numero(pos, tostring(math.floor(cantidad)), if ajeno then 8 else 12, Color3.fromRGB(150, 240, 222), 1, false, if ajeno then 0.5 else 0.1)
+		return
+	end
 	local grande = ventaja > 1 or cantidad >= 40 or abierto == true or fuerte == true
 	local f = if d.familia then Habilidades.Familias[d.familia] else nil
 	local suyo, suyo2 = BLANCO, BLANCO -- los colores del ataque

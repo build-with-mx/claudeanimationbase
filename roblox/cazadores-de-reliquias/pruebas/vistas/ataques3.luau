@@ -1,1 +1,1 @@
-escenaDeAtaques({ "Fuego", "Hielo", "Rayo", "Cosmos" }, 0)
+escenaDeAtaques({ "Fuego", "Hielo", "Marea", "Rayo", "Cosmos" }, 0)

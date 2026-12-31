@@ -1,6 +1,6 @@
 --!strict
 -- Los dibujos grandes a todo color de cada familia (EstFuegoEstalla, EstHieloEstalla…), puestos siempre con la misma medida y el mismo
--- ritmo para que las catorce peguen igual de claro. Cada familia pide su juego aquí y lo combina en Poderes/<Familia>.
+-- ritmo para que todas peguen igual de claro. Cada familia pide su juego aquí y lo combina en Poderes/<Familia>.
 --   Estalla  el reventón            Brota  lo que sale del piso       Tajo   la media luna del golpe    Onda  el aro que corre por el piso
 --   Aura     lo que envuelve        Bola   lo que vuela               Queda  lo que se queda un rato    Sello el círculo del piso
 --   Huella   el piso marcado        Bocanada, Estela  copos sueltos (éstos son partículas)

@@ -105,13 +105,14 @@ local aviso = gui.Raiz:FindFirstChild("Aviso")
 revisar("Un «no se puede» sale sobre el menú; los anuncios largos esperan", aviso ~= nil and dice(suyo("Te faltan monedas")) ~= nil)
 
 -- ===== las pestañas =====
-local nombres = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
-local ORDEN = { "Misiones", "Heroe", "Reliquias", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes", "Pruebas" }
+local nombres = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Mascotas = "MASCOTAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local ORDEN = { "Misiones", "Heroe", "Reliquias", "Mascotas", "Jefes", "Mapa", "Tienda", "Guia", "Ajustes", "Pruebas" }
 -- Lo que se abre dentro de cada pestaña al tocar: se mide todo.
 local DENTRO = {
 	Misiones = { {}, { "Seccion_encargos" }, { "Seccion_camino" } },
 	Heroe = { {}, { "Casilla_arma" }, { "Casilla_poder" }, { "Casilla_cabeza" }, { "Casilla_runa1" }, { "Casilla_runa2" }, { "Casilla_obj_PocionVida" }, { "Casilla_obj_PiedraRegreso" }, { "Volver" } },
 	Reliquias = { {}, { "Seccion_arma", "Tarjeta_Espada", "Ataque1" }, { "Ataque3" }, { "Volver", "Seccion_poder", "Tarjeta_Rayo" }, { "Seccion_arma", "Tarjeta_Martillo" }, { "Tarjeta_Espada", "Evolucion" }, { "Volver" } },
+	Mascotas = { {}, { "Mascota_JefePiedra" }, { "Mascota_JefeFaraon" }, { "Mascota_JefeDios" }, { "Mascota_JefeFenix" } },
 	Jefes = { {}, { "Tarjeta_JefeFaraon" }, { "Tarjeta_JefeLeviatan" }, { "Tarjeta_JefeDragon" }, { "Tarjeta_JefeDios" }, { "Tarjeta_Cofres" }, { "Tarjeta_JefePiedra" } },
 	Mapa = { {}, { "Lugar_JefeFaraon" }, { "Lugar_JefeAlba" }, { "Despues" }, { "Lugar_Altar" }, { "Lugar_Saqueador1" }, { "Seccion_amigos" }, { "Seccion_secretos" }, { "Seccion_mundo" } },
 	Tienda = { {}, { "Seccion_objetos", "Comprar_ReiniciarPuntos" }, { "Reinicio_volver" }, { "Seccion_monedas" }, { "Seccion_equipo" }, { "Jefe_JefeDios" }, { "Seccion_exclusivos" }, { "Seccion_objetos" } },
@@ -236,7 +237,7 @@ if M.datos.idioma then -- en otro idioma sólo se mide que todo quepa: lo que si
 	return
 end
 local mal, chico, vistas, visitadas = recorrer(44)
-revisar("Celular: las 9 pestañas abren, con su nombre y su ayuda «?»", visitadas == 9 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
+revisar("Celular: las 10 pestañas abren, con su nombre y su ayuda «?»", visitadas == 10 and #fallas == 0, `{visitadas} pestañas; {table.concat(fallas, ", ")}`)
 revisar("Celular: nada se sale, nada se encima y ningún botón mide menos de 44 puntos", #mal == 0, if #mal == 0 then `el más chico, {math.floor(chico)}` else table.concat(mal, "; ", 1, math.min(#mal, 6)))
 sinCortar("Celular")
 if M.letra > 0 then
@@ -294,7 +295,7 @@ revisar("El que no llevas dice de dónde sale y no hay nada que usar", dice("No 
 toca("Volver")
 local at = Config.Atributos[1]
 local antes = p.atributos[at]
-revisar("Hay un «+» gordo por atributo", cuenta("TextButton", "Mas") == #Config.Atributos)
+revisar("Hay un «+» gordo por atributo", cuenta("TextButton", "Mas") - cuenta("TextButton", "Mascotas") == #Config.Atributos)
 toca("Mas" .. at) M.avanzar(0.3)
 revisar("El «+» sube el atributo y gasta un punto", p.atributos[at] == antes + 1 and p.puntos == 3 and boton("Mas" .. at) ~= nil, `{p.atributos[at]} / {p.puntos}`)
 toca("Casilla_arma")
@@ -332,7 +333,7 @@ local function solo(tipo) -- ¿salen todas las de ese tipo y ninguna del otro? (
 		if (boton("Tarjeta_" .. f) ~= nil) ~= toca_ then return false end
 		n += if toca_ then 1 else 0
 	end
-	return n == 6 and cuenta("TextButton", "Tarjeta_") == n
+	return n >= 7 and cuenta("TextButton", "Tarjeta_") == n
 end
 revisar("ARMAS: una tarjeta por arma y ningún poder (las que faltan, en silueta; la exclusiva sin comprar no sale)", solo("arma") and dice("EQUIPADA") ~= nil and dice("Llevas UN arma") ~= nil, cuenta("TextButton", "Tarjeta_"))
 toca("Seccion_poder")

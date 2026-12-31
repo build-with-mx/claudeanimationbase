@@ -3,7 +3,7 @@
 -- Se piden con Piezas.dibujo; si la lámina no está, en su lugar sale el emoji.
 local Imagenes = require(script.Parent.Imagenes)
 
-local COLUMNAS, LADO = 12, 64 -- cada casilla: 32 × 32 pixeles de dibujo, guardados al doble
+local COLUMNAS, LADO = 16, 64 -- cada casilla: 32 × 32 pixeles de dibujo, guardados al doble
 local ORDEN = {
 	-- los ataques 2, 3 y 4 de cada familia
 	"Espada2", "Espada3", "Espada4", "Lanza2", "Lanza3", "Lanza4", "Martillo2", "Martillo3", "Martillo4", "Alba2", "Alba3",
@@ -46,6 +46,10 @@ local ORDEN = {
 	"Amigos", "Novedades",
 	-- el valle nevado y los suyos
 	"Valle", "LoboCristal", "Alfa", "Escarchado",
+	-- las mascotas: la cría de cada jefe
+	"CriaPiedra", "CriaAlba", "CriaFaraon", "CriaAutomata", "CriaGuerra", "CriaFenix", "CriaLeviatan", "CriaDragon", "CriaDios", "Huella",
+	-- reliquias nuevas, cada una con sus ataques 2, 3 y 4
+	"Dagas", "Dagas2", "Dagas3", "Dagas4", "Marea", "Marea2", "Marea3", "Marea4",
 }
 local LUGAR: { [string]: Vector2 } = {}
 for i, nombre in ORDEN do
@@ -84,8 +88,8 @@ end
 -- Los textos que manda el servidor empiezan con un emoji: qué dibujo le toca a cada uno.
 local EMOJIS: { { string } } = {
 	{ "🗡️", "Espada" }, { "🔱", "Lanza" }, { "🔨", "Martillo" }, { "🌅", "Alba" }, { "🏹", "Arco" }, { "🌘", "Guadana" }, { "🌑", "Sombra" }, { "🐉", "Dragon" },
-	{ "🔥", "Fuego" }, { "❄️", "Hielo" }, { "⚡", "Rayo" }, { "🔶", "Runas" }, { "💀", "Maldicion" }, { "🌌", "Cosmos" },
-	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" },
+	{ "🔥", "Fuego" }, { "❄️", "Hielo" }, { "⚡", "Rayo" }, { "🔶", "Runas" }, { "💀", "Maldicion" }, { "🌌", "Cosmos" }, { "🐞", "Dagas" }, { "🐚", "Marea" },
+	{ "🔓", "Rework" }, { "🔒", "Candado" }, { "⭐", "Nivel" }, { "🪙", "Monedas" }, { "💠", "Esencia" }, { "📦", "Cofre" }, { "🗝️", "Secretos" }, { "🐾", "Huella" },
 	{ "🔮", "Altar" }, { "☠️", "Pelea" }, { "🧪", "PocionVida" }, { "🔋", "PocionEnergia" }, { "🛡️", "Amuleto" }, { "🌀", "PiedraRegreso" }, { "🎯", "Mision" }, { "🏆", "Exclusivo" },
 	{ "🗿", "JefePiedra" }, { "👹", "JefeGuerra" }, { "🪨", "RunaPiedra" }, { "🪲", "RunaFaraon" }, { "⚔️", "Fuerza" }, { "👑", "Cabeza" }, { "🧥", "Espalda" }, { "🌟", "Rework" }, { "⬆️", "Mejoras" }, { "🔷", "RunaPiedra" }, { "✨", "Poder" }, { "👊", "Fuerza" }, { "💫", "PasoVeloz" }, { "👁️", "Fijar" }, { "🎖️", "Nivel" }, { "🎒", "Menu" },
 	{ "⚪", "Comun" }, { "🔵", "Raro" }, { "🟣", "Epico" }, { "🟡", "Legendario" }, { "🔴", "Mitico" }, { "🟢", "Secreto" }, { "💎", "Mejoras" },
@@ -99,6 +103,7 @@ local OTROS: { [string]: string } = {
 	JefeAlba = "🌅", JefeFaraon = "⚱️", JefeAutomata = "🤖", JefeFenix = "🐦", JefeLeviatan = "🌊", JefeDragon = "🐉",
 	RunaAlba = "🌅", RunaGuerra = "👹", RunaFenix = "🐦",
 	Saqueador = "🤠", Centinela = "🗿", Espiritu = "👻", Momia = "🤕", Chacal = "🐺", Esqueleto = "💀", Brujo = "🧙", LoboCristal = "🐺", Alfa = "🐺", Escarchado = "🧊",
+	CriaPiedra = "🗿", CriaAlba = "🌅", CriaFaraon = "⚱️", CriaAutomata = "🤖", CriaGuerra = "👹", CriaFenix = "🐥", CriaLeviatan = "🐳", CriaDragon = "🐲", CriaDios = "🎭",
 	MemeBocina = "📢", MemeKazoo = "🎺", MemeRisas = "😂", MemeAbucheo = "👎", MemeResbalon = "🍌", MemeBoing = "🌀", MemeCabra = "🐐", MemePatito = "🦆", MemeVillano = "😈",
 	MemeCaja = "💰", MemeGong = "🛎️", MemeDisco = "💿", MemePastelazo = "🎂", MemeTren = "🚂", MemeCerdito = "🐷", MemeCorneta = "🥳", MemeSorpresa = "🎁",
 }

@@ -1,4 +1,4 @@
--- Los 56 ataques se dibujan, normales y despertadas (reworks), sin errores y no dejan basura.
+-- Todos los ataques se dibujan, normales y despertados (reworks), sin errores y no dejan basura.
 M.ponerImagenes(M.EFECTOS or {})
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -129,7 +129,7 @@ local function revisarSonidos(n)
 end
 revisarSonidos(FUENTES)
 revisar("Todos los sonidos que se piden existen", #mudos == 0, table.concat(mudos, " "))
-revisar("Equipa las 14 reliquias en 3 rarezas", #malEquipado == 0, table.concat(malEquipado, " "))
+revisar("Equipa todas las reliquias en 3 rarezas", #malEquipado == 0, table.concat(malEquipado, " "))
 revisar("Todas las habilidades se usan y se dibujan", #sinDibujo == 0, table.concat(sinDibujo, " "))
 teletransportar(j, 0, 20) -- lejos de los espíritus, que siguen disparando
 M.avanzar(6)

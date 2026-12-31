@@ -1,7 +1,7 @@
 --!strict
 -- El patio de práctica del refugio: tres muñecos de paja y dos dianas a los que se les puede pegar con todo. No son enemigos: no contestan, no
 -- caen y no dan experiencia, monedas ni avance de misiones (armas y poderes sólo suben peleando de verdad). A cada quien se le lleva la
--- cuenta de cuánto daño hace por segundo y se le manda a su tablero (client/Practicas).
+-- cuenta de cuánto daño hace por segundo (él, sin su mascota) y se le manda a su tablero (client/Practicas).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -58,9 +58,9 @@ function Practica.iniciar()
 			arma = function()
 				return nil
 			end,
-			quitarVida = function(cantidad, atacante)
+			quitarVida = function(cantidad, atacante, _, con)
 				local j = if atacante then atacante.jugador else nil
-				if j and j.Parent then
+				if j and j.Parent and con ~= Combate.MASCOTA then
 					apuntar(j, cantidad)
 				end
 			end,

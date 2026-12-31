@@ -1687,7 +1687,7 @@ function Pixel.impacto(pos: Vector3, tam: number, colores: Colores, piedra: Colo
 	Pixel.losas(pie, tam * 0.78, tam * 0.27, tam * 0.2, roca, colores[3])
 	Pixel.cubos(pie + V(0, 0.8, 0), math.floor(tam * (if suya then 0.8 else 1.5)), colores, tam * 1.9, tam * 0.07, 0.75, { radio = tam * 0.2 })
 	Pixel.cubos(pie + V(0, 0.8, 0), math.floor(tam * 0.75), roca, tam * 1.7, tam * 0.13, 1.2, { radio = tam * 0.3, material = LISO })
-	Vfx.chispas(pie + ARRIBA, ARRIBA, 6 + math.floor(tam * 0.7), tam * 5.5, 66, colores[2], colores[4])
+	Vfx.chispas(pie + ARRIBA, ARRIBA, 4 + math.floor(tam * 0.7), tam * 5.5, 66, colores[2], colores[4])
 	Pixel.polvo(pie, 5 + math.floor(tam * 0.4), tam * 0.26, tam * 2.6, { (ROCAS[roca] or ROCA).polvo })
 end
 
@@ -1708,7 +1708,7 @@ function Pixel.caer(pos: Vector3, medio: number, dura: number, tono: unknown)
 		capa(a, b, "FxCintaEnergia", lado * 1.1, lado * 0.2, colores[2], colores[3], 2.6, 0.95, { largo = 30, corre = 4, cara = true, z = 0.3 })
 		capa(a, b, "FxCintaHaz", lado * 0.5, 0.2, colores[1], colores[2], 3, 1, { largo = 24, corre = 5, cara = true, z = 0.6 })
 		local halo = Vfx.motas("FxHalo", LEJOS, { cada = 16, dura = CAIDA, color = colores[3], tam = { lado * 1.8, lado * 2.3 }, vida = { 0.14 }, alfa = { 0.3, 0.8 }, pega = true, brillo = 1.6, suma = 1 })
-		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 24, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
+		local fuego = Vfx.motas("FxLlamarada", LEJOS, { cada = 17, dura = CAIDA, color = colores[3], color2 = colores[1], area = Vector3.one * lado * 0.7, tam = { lado * 0.6, lado, lado * 0.8 }, vida = { 0.25, 0.5 }, vel = { 1, 6 }, abre = 180, giro = { 0, 360 }, brillo = 2.2, suma = 0.7 })
 		local eje = azar:NextUnitVector()
 		local t = 0
 		Pixel.animar(function(dt, partes, cfs)

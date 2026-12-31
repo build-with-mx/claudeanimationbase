@@ -24,7 +24,7 @@ for _, f in Habilidades.Orden do
 	if lleva == f and p().reliquias[f] == 9 and p().abiertos[f] == 4 and table.concat(p().reworks[f]) == "2222" and string.find(enMano(), x.corto, 1, true) then bien += 1 else table.insert(malas, f) end
 	abrir() M.avanzar(0.3)
 end
-revisar("Los 14 botones entregan la reliquia en su forma final, con todo abierto y en la mano", bien == 14, table.concat(malas, ","))
+revisar("Cada botón entrega su reliquia en su forma final, con todo abierto y en la mano", bien == #Habilidades.Orden, table.concat(malas, ","))
 local cuenta = contarUsos()
 for _, f in Habilidades.Orden do
 	M.remoto(a, "Probar", "reliquia", f, 8, 50, 2) M.avanzar(0.4)
@@ -33,7 +33,7 @@ for _, f in Habilidades.Orden do
 		M.remoto(a, "Usar", f, i, a.Character.HumanoidRootPart.Position + v3(0, 0, -12)) M.avanzar(1.2)
 	end
 end
-revisar("Los 56 ataques se pueden lanzar", cuenta(a) == 56, cuenta(a))
+revisar("Todos los ataques se pueden lanzar", cuenta(a) == 4 * #Habilidades.Orden, cuenta(a))
 
 M.remoto(a, "Probar", "reliquia", "Hielo", 8, 10, 2) M.avanzar(0.3)
 revisar("Respeta los niveles de su paso: en el 8, con nivel 10, abre 2 y no despierta nada", p().abiertos.Hielo == 2 and table.concat(p().reworks.Hielo) == "0000" and atr(a, "RelHielo") == 10)
@@ -144,7 +144,9 @@ revisar("Cofres llenos otra vez", next(p().cofres) == nil and atr(a, "Cofre_eleg
 M.remoto(a, "Probar", "cero") M.avanzar(3)
 local cero = p().nivel
 M.remoto(a, "Probar", "escondidas") M.avanzar(0.3)
-revisar("«Cumplir requisitos» también da los puntos de esos niveles", cero == 1 and p().nivel == 22 and p().puntos == 21 * Config.PuntosPorNivel, `nivel {p().nivel}, {p().puntos} puntos`)
+local pide = 1 -- el nivel más alto que pide un arma escondida
+for _, x in Config.Escondidas do for _, q in x.requisitos do if q.atributo == "Nivel" then pide = math.max(pide, q.valor) end end end
+revisar("«Cumplir requisitos» también da los puntos de esos niveles", cero == 1 and pide >= 22 and p().nivel == pide and p().puntos == (pide - 1) * Config.PuntosPorNivel, `nivel {p().nivel}, {p().puntos} puntos`)
 M.remoto(a, "Probar", "cero") M.avanzar(3)
 revisar("Empezar de cero", p().nivel == 1 and p().monedas == 0 and p().poder == "" and p().reliquias.Espada == 1 and p().reliquias.Fuego == nil and a.Character.Humanoid.Health == 100 and string.find(enMano(), "Espada") ~= nil and a.leaderstats.Nivel.Value == 1)
 -- basura

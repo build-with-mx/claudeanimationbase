@@ -9,6 +9,7 @@ import numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__)); SAL = AQUI + "/sal"; REPO = os.path.abspath(AQUI + "/../../.."); SRC = AQUI + "/../src/client/"; LUAU = REPO + "/.herramientas/bin/luau"
 R15 = [("Root", "LowerTorso", ""), ("Waist", "UpperTorso", "LowerTorso"), ("Neck", "Head", "UpperTorso")] + [(l + a, l + b, (c if c.endswith("Torso") else l + c)) for l in ("Left", "Right") for a, b, c in (("Shoulder", "UpperArm", "UpperTorso"), ("Elbow", "LowerArm", "UpperArm"), ("Wrist", "Hand", "LowerArm"), ("Hip", "UpperLeg", "LowerTorso"), ("Knee", "LowerLeg", "UpperLeg"), ("Ankle", "Foot", "LowerLeg"))]
 JUNTA = {h: j for j, h, _ in R15}
+FUENTES = ["Biblioteca", "Huesos", "Titere", "Fieras", "Actores"]
 CHICOS = {"Saqueador": 6, "Centinela": 6.8, "Espiritu": 6.4, "Momia": 6.6, "Chacal": 7, "Esqueleto": 7, "Brujo": 7, "Ejemplo": 6, "LoboCristal": 5.6, "Alfa": 9, "Escarchado": 7.4}  # alto en el juego
 COMO = {"Ejemplo": "Saqueador"}  # con las animaciones de quién
 def M(c): m = np.eye(4); m[:3, 3] = c[:3]; m[:3, :3] = np.array(c[3:]).reshape(3, 3); return m
@@ -51,7 +52,7 @@ def escena(actores, fps=30, extra=""):
         dur = max(dur, t); J = ", ".join(_junta(j, c["f"]) for j in c["juntas"]); P = ", ".join('{ p = { Name = "%s", Size = Vector3.new(%.4f, %.4f, %.4f) }, de = "%s", base = %s }' % (p["n"], *(p.get("tam") or [1, 1, 1]), p["de"], _cf(p["base"])) for p in c["piezas"])
         E = ", ".join('{ t = %g, k = "%s", %s }' % (e[0], e[1], f'g = "{e[2]}", real = {e[3]}' if e[1] == "hace" else f'g = "{e[2]}", v = {e[3]}' if e[1] == "turno" else f"v = {e[2]}") for e in ev)
         L.append(f'{{ a = Actores.nuevo("{COMO.get(tipo, tipo)}", {{ {J} }}, {{ {P} }}, {c["alto"]}, {i + 1}), cf = CFrame.new({x}, {c["alto"] / 2}, {z}) * CFrame.Angles(0, {math.radians(giro):.5f}, 0), vel = 0, va = 0, giro = 0, vuelo = -9, dura = 1, i = 1, E = {{ {E} }} }}')
-    fuentes = ",\n".join(f"{n} = [=====[{open(SRC + n + '.luau').read()}]=====]" for n in ("Biblioteca", "Huesos", "Titere", "Fieras", "Actores"))
+    fuentes = ",\n".join(f"{n} = [=====[{open(SRC + n + '.luau').read()}]=====]" for n in FUENTES)
     codigo = f"""local PERMISOS = {{}}\nlocal M = (function()\n{motor}\nend)()\nlocal CFrame, Vector3, Vector2, typeof = M.clases.CFrame, M.clases.Vector3, M.clases.Vector2, M.clases.typeof
 local F, hechos = {{ {fuentes} }}, {{}}
 local function traer(n)

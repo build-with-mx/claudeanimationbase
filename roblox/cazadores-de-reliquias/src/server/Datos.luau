@@ -9,6 +9,7 @@ local Botin = require(game:GetService("ReplicatedStorage"):WaitForChild("Compart
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Config"))
 local Habilidades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Habilidades"))
 local Novedades = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Novedades"))
+local Mascotas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Mascotas"))
 local Runas = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Runas"))
 local Trabajos = require(game:GetService("ReplicatedStorage"):WaitForChild("Compartido"):WaitForChild("Trabajos"))
 
@@ -44,7 +45,9 @@ export type Partida = {
 	puesto: { [string]: string }, -- cabeza, hombros y espalda -> jefe ("" = nada)
 	runas: { [string]: number }, -- jefe -> nivel de su runa (1 a 5)
 	ranuras: { string }, -- runa puesta en cada lugar ("" = vacío)
+	mascota: string, -- de qué jefe es la que lleva ("" = ninguna). Cuáles tiene y su nivel salen de `vencidos` (ver shared/Mascotas)
 	faltas: { [string]: number }, -- victorias seguidas sobre cada jefe sin sacar su runa
+	ajenas: { [string]: { [string]: any } }?, -- lo que guardó una versión más nueva del juego y ésta no conoce, tal cual (ver POR_NOMBRE)
 	ajustes: { meme: string, musica: boolean, destellos: boolean, oirMemes: boolean, idioma: string }, -- idioma: "es", "en" o "" (el de su Roblox)
 	cofres: { [string]: number }, -- cofre -> os.time() en que se puede volver a abrir
 	mision: number,
@@ -105,7 +108,7 @@ function Datos.nueva(): Partida
 		monedas = 0, compradas = 0, compras = {}, reinicios = 0, reliquias = { Espada = 1 }, finales = {}, arma = "Espada", poder = "", proximoCambio = 0,
 		intentos = {}, vencidos = {}, infernales = 0, secos = Config.PrimerCofre, consumibles = {}, experiencia = {}, abiertos = {}, reworks = reworks, esencias = 0,
 		equipo = {}, puesto = { cabeza = "", hombros = "", espalda = "" },
-		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {},
+		runas = {}, ranuras = table.create(#Config.RanurasRuna, ""), faltas = {}, mascota = "",
 		ajustes = { meme = "sorpresa", musica = true, destellos = true, oirMemes = true, idioma = "" },
 		cofres = {}, mision = 1, avance = 0, novedades = #Novedades, evoluciones = 0, trabajo = "", trabajoVa = 0, hechos = 0, diario = 0, victorias = 0,
 		prueba = "", antes = nil,
@@ -117,6 +120,37 @@ local function entero(v: any, defecto: number, minimo: number, maximo: number): 
 		return defecto
 	end
 	return math.clamp(math.floor(v), minimo, maximo)
+end
+
+-- Lo que se guarda por reliquia, por jefe o por pieza, y si esta versión del juego sabe qué es. Si alguna vez hay que regresar el juego a la
+-- versión de antes, quien ya ganó algo que ésa no conoce no lo pierde: se aparta en `ajenas`, sin usarse, y la que sí lo conozca lo encuentra.
+local function deReliquia(id: string): boolean
+	return Habilidades.Familias[id] ~= nil
+end
+local function deJefe(id: string): boolean
+	return Config.Enemigos[id] ~= nil
+end
+local POR_NOMBRE: { [string]: (string) -> boolean } = {
+	reliquias = deReliquia, experiencia = deReliquia, abiertos = deReliquia, reworks = deReliquia, finales = deReliquia,
+	vencidos = deJefe, runas = deJefe, faltas = deJefe,
+	equipo = function(id) -- "cabeza|JefePiedra"
+		return deJefe(string.match(id, "|(.+)$") or id)
+	end,
+}
+local TOPE_AJENAS = 40 -- de cada cosa
+-- Un número, un sí o los cuatro ataques de una reliquia. Lo demás, o lo que está en cero, no hace falta guardarlo.
+local function valioso(v: any): any
+	if type(v) == "number" then
+		return if math.isfinite(v) and v >= 1 then math.floor(math.min(v, 1e9)) else nil
+	elseif type(v) == "table" then
+		local lista, alguno = table.create(4, 0), false
+		for i = 1, 4 do
+			lista[i] = entero(v[i], 0, 0, 9)
+			alguno = alguno or lista[i] > 0
+		end
+		return if alguno then lista else nil
+	end
+	return if v == true then true else nil
 end
 
 -- Convierte lo guardado en una partida válida, aunque le falten campos o tenga basura.
@@ -151,9 +185,37 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 	p.esencias = entero(crudo.esencias, 0, 0, 1e6)
 	p.infernales = entero(crudo.infernales, 0, 0, 1e6)
 	p.proximoCambio = entero(crudo.proximoCambio, 0, 0, os.time() + Config.Altar.Espera)
-	local function tabla(nombre: string): any
-		local t = crudo[nombre]
-		return if type(t) == "table" then t else {}
+	local apartado: any = if type(crudo.ajenas) == "table" then crudo.ajenas else {}
+	local juntas: { [string]: any } = {}
+	local function tabla(nombre: string): any -- con lo que se había apartado, por si ahora ya se sabe qué es
+		local t = juntas[nombre]
+		if not t then
+			t = if type(crudo[nombre]) == "table" then crudo[nombre] else {}
+			if type(apartado[nombre]) == "table" then
+				local junta = table.clone(apartado[nombre])
+				for k, v in t do
+					junta[k] = v
+				end
+				t = junta
+			end
+			juntas[nombre] = t
+		end
+		return t
+	end
+	for nombre, conoce in POR_NOMBRE do
+		local suyas: { [string]: any }, van = {}, 0
+		for id, v in tabla(nombre) do
+			local vale = if type(id) == "string" and #id <= 40 and van < TOPE_AJENAS and not conoce(id) then valioso(v) else nil
+			if vale ~= nil then
+				suyas[id] = vale
+				van += 1
+			end
+		end
+		if van > 0 then
+			local ajenas = p.ajenas or {}
+			ajenas[nombre] = suyas
+			p.ajenas = ajenas
+		end
 	end
 	for _, jefe in Config.OrdenJefes do
 		p.vencidos[jefe] = entero(tabla("vencidos")[jefe], 0, 0, 1e6)
@@ -214,6 +276,10 @@ function Datos.normalizar(crudo: any, enQueMision: unknown): Partida
 			p.ranuras[i] = jefe
 		end
 	end
+	local cria = crudo.mascota
+	p.mascota = if cria == "" then "" -- la guardó
+		elseif type(cria) == "string" and Mascotas.Todas[cria] and (p.vencidos[cria] or 0) > 0 then cria
+		else Mascotas.mejor(p.vencidos) or "" -- ya había vencido jefes antes de que hubiera mascotas: sale la del más difícil
 	local ajustes = tabla("ajustes")
 	if Config.meme(ajustes.meme) then
 		p.ajustes.meme = ajustes.meme

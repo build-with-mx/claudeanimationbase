@@ -1,4 +1,4 @@
--- Los finales son distintos pero igual de fuertes. Primero la cuenta: cinco minutos seguidos contra un jefe con cada una de las 14, con el
+-- Los finales son distintos pero igual de fuertes. Primero la cuenta: cinco minutos seguidos contra un jefe con cada una de las reliquias, con el
 -- don de su tipo y sin él, usando siempre lo más fuerte que tenga listo. Lo que cura cuenta como fuerza: quien pierde menos vida aguanta
 -- más tiempo pegando. Luego, golpeando de verdad, que cada don haga lo que dice.
 local PIERDE = 0.1 -- vidas por segundo que le quita un jefe a alguien de su nivel (sale de medir_jefes.py)
@@ -47,7 +47,7 @@ for familia, f in Hab.Familias do
 	if gana < 1.09 or gana > 1.2 then table.insert(fallas, familia) end
 end
 table.sort(como)
-revisar("El don de las 14 vale parecido: ninguna termina mejor que otra", #fallas == 0 and mayor / menor < 1.09, table.concat(como, " · "))
+revisar("El don de todas vale parecido: ninguna termina mejor que otra", #fallas == 0 and mayor / menor < 1.09, table.concat(como, " · "))
 
 -- ===== Golpeando de verdad: la misma persona cambia de reliquia =====
 for _, x in Config.Enemigos do x.alerta = 0 end -- que nadie se meta

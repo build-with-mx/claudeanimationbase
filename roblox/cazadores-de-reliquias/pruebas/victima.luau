@@ -91,7 +91,8 @@ if D.parte ~= "cerca" then
 		end
 		if n > 0 then salieron += 1 end
 		if peor < 6 then table.insert(encima, string.format("%s a %.1f", familia, peor)) end
-		if n > 0 and atras < n * 0.65 then table.insert(detras, `{familia}: {atras} de {n}`) end
+		-- la mayor parte del tiempo: el ave del Fuego llega volando de lado y pasa sobre ti antes de pararse atrás de él
+		if n > 0 and atras < n * 0.55 then table.insert(detras, `{familia}: {atras} de {n}`) end
 		if mal > 3 then table.insert(suyo, `{familia}: {mal}`) end
 		M.avanzar(1.5)
 	end

@@ -25,6 +25,7 @@ local SUYOS: { [string]: Suyo } = {
 	Lanza = { punza = "Punzada" },
 	Arco = { cae = "Cae", alto = 24, vuela = "Flecha", apunta = true },
 	Dragon = { doble = true },
+	Dagas = { doble = true },
 	Hielo = { apunta = true },
 	Rayo = { cae = "Cae", alto = 26, apunta = true },
 }
@@ -38,6 +39,7 @@ local VOCES: { [string]: { que: string, tono: number, fuerza: number } } = {
 	Hielo = { que = "brillitos", tono = 0.9, fuerza = 0.8 }, Rayo = { que = "zumbido", tono = 0.6, fuerza = 0.9 },
 	Runas = { que = "magia", tono = 0.8, fuerza = 0.7 }, Maldicion = { que = "cadenas", tono = 0.8, fuerza = 0.7 },
 	Sombra = { que = "alreves", tono = 0.9, fuerza = 0.8 }, Cosmos = { que = "cielo", tono = 0.75, fuerza = 0.8 },
+	Dagas = { que = "encanto", tono = 1.5, fuerza = 0.7 }, Marea = { que = "ballena", tono = 1.3, fuerza = 0.5 },
 }
 
 local function alLado(dir: Vector3): Vector3

@@ -1,4 +1,4 @@
--- La postura del cuerpo en el momento del golpe, de cerca y sin efectos: combos de cada arma y sus otros ataques.
+-- La postura del cuerpo en el momento del golpe, de cerca y sin efectos: combos de cada arma y sus otros ataques. (--dato cual=Dagas,Marea para ver sólo ésas)
 M.iniciar(FUENTES)
 M.avanzar(1)
 local j = M.entrar("Ana")
@@ -8,15 +8,15 @@ M.workspace.CurrentCamera.ViewportSize = { X = 300, Y = 260 }
 local J, Hab = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Habilidades")
 local e = J.estado(j)
 e.entidad.invulnerable = 1e9
-for _, f in { "Espada", "Lanza", "Martillo", "Guadana", "Arco", "Fuego" } do
+for _, f in string.split(M.datos.cual or "Espada,Lanza,Martillo,Guadana,Arco,Fuego", ",") do
 	darReliquia(j, f, 3, 30, 0)
-	teletransportar(j, 118, 70)
-	mirar(j, v3(180, 3, 70))
+	teletransportar(j, 118, 110)
+	mirar(j, v3(180, 3, 110))
 	M.avanzar(2)
 	local fam = Hab.Familias[f]
 	for _, i in { 1, 1, 1, 1, 2, 3, 4 } do
 		e.energia, e.recargas = 200, {}
-		if i > 1 then teletransportar(j, 118, 70) mirar(j, v3(180, 3, 70)) M.avanzar(1.6) end
+		if i > 1 then teletransportar(j, 118, 110) mirar(j, v3(180, 3, 110)) M.avanzar(1.6) end
 		local h = fam.habilidades[i]
 		atacar(j, i)
 		M.avanzar(math.max(0.04, (h.retraso or 0.1) + 0.02))

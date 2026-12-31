@@ -32,8 +32,10 @@ for _, f in Hab.Orden do
 	end
 	if Botin.titulo(f, FINAL) ~= fam.forma or Botin.titulo(f, FINAL - 1) ~= fam.nombre then table.insert(mal, f .. ": su nombre") end
 end
-revisar("Las 14 suben los mismos 9 pasos y en cada uno valen lo mismo; cada quien cambia de color hasta su tope", #mal == 0, table.concat(mal, " · "))
-revisar("Sólo 3 llegan a Infernal; los demás tipos terminan distinto", cuantas[8] == 3 and cuantas[7] == 3 and cuantas[6] == 3 and cuantas[5] == 3 and cuantas[4] == 2)
+revisar("Todas suben los mismos 9 pasos y en cada uno valen lo mismo; cada quien cambia de color hasta su tope", #mal == 0, table.concat(mal, " · "))
+local pocas = cuantas[8] ~= nil and cuantas[8] <= #Hab.Orden / 4
+for tope = 4, 8 do pocas = pocas and (cuantas[tope] or 0) >= 2 end
+revisar("A Infernal llega cuando mucho una de cada cuatro; los demás tipos terminan distinto", pocas, `{cuantas[8]} de {#Hab.Orden}`)
 mal = {}
 for id, x in Config.Escondidas do if x.rareza > Hab.Familias[id].tope then table.insert(mal, id) end end
 revisar("Las armas escondidas no salen de su tope", #mal == 0, table.concat(mal, " "))

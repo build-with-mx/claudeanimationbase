@@ -204,6 +204,24 @@ local ARMAS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		end
 		return (pon(V(1.9, 3.4, 2), P(0, 0, -4.4), rgb(72, 70, 76), PIEDRA))
 	end,
+	-- Una de las dos: hoja curva y ancha que sale de un escarabajo de oro.
+	Dagas = function(pon, c1, c2, brillo, despierta)
+		pon(V(0.3, 0.34, 1.2), P(0, 0, 0.2), cuero, CUERO)
+		pon(V(0.36, 0.46, 0.46), P(0, 0, 0.95) * FILO, oro, METAL)
+		pon(V(0.46, 1.1, 0.7), P(0, 0, -0.7), oro, METAL) -- el escarabajo hace de guarda
+		pon(V(0.52, 0.7, 0.5), P(0, 0, -0.75), c1)
+		pon(V(0.56, 0.2, 0.52), P(0, 0, -0.75), brillo)
+		for i, x in { { -1.4, 0.95, 0.02 }, { -2.05, 0.85, -0.05 }, { -2.65, 0.62, -0.18 } } do
+			pon(V(0.16, x[2], 0.75), P(0, x[3], x[1]) * gira(-i * 5), acero, METAL)
+			pon(V(0.12, x[2] * 0.3, 0.75), P(0, x[3] - x[2] * 0.4, x[1]) * gira(-i * 5), c1)
+		end
+		if despierta >= 1 then -- las alas se abren hacia la hoja
+			for _, y in { -1, 1 } do
+				pon(V(0.12, 0.42, 1.5), P(0, y * 0.72, -1.45) * gira(y * 26), if y < 0 then c1 else c2)
+			end
+		end
+		return (pon(V(0.14, 0.4, 0.7), P(0, -0.3, -3.1) * gira(-18), c1))
+	end,
 	-- Espada larga blanca: la guarda es un sol que amanece.
 	Alba = function(pon, c1, c2, brillo, despierta)
 		local dorado = rgb(236, 184, 82)
@@ -372,6 +390,26 @@ local CONJUROS: { [string]: (Pon, Color3, Color3, Color3, number) -> Part } = {
 		pon(V(0.4, 0.32, 2.4), P(0, 0, -5.46), c2)
 		return (pon(V(0.24, 0.66, 0.66), P(0, 0, -6.6) * FILO, c1))
 	end,
+	-- Hoja de agua que se levanta como una ola, con una concha por guarda.
+	Marea = function(pon, c1, c2, brillo, despierta)
+		local nacar, coral = rgb(238, 214, 220), rgb(236, 120, 128)
+		pon(V(0.28, 0.3, 1.4), P(0, 0, 0.15), coral, PIEDRA)
+		pon(V(0.4, 0.5, 0.5), P(0, 0, 0.95) * FILO, nacar, METAL)
+		for i = -2, 2 do -- la concha
+			pon(V(0.34 + i % 2 * 0.04, 0.34, 0.9), P(0, i * 0.3, -0.85) * gira(i * 16), if i % 2 == 0 then nacar else coral, METAL)
+		end
+		pon(V(0.4, 0.4, 0.4), P(0, 0, -0.7) * FILO, brillo)
+		for i, x in { { -1.7, 1.15, 0 }, { -2.7, 1.2, 0.1 }, { -3.65, 1, 0.12 }, { -4.45, 0.7, -0.02 } } do
+			pon(V(0.18 + i % 2 * 0.03, x[2], 1.1), P(0, x[3], x[1]) * gira(4 - i * 5), if i % 2 == 0 then c1:Lerp(NEGRO, 0.2) else c1)
+			pon(V(0.26, 0.2, 1.1), P(0, x[3] - x[2] * 0.5, x[1]) * gira(4 - i * 5), c2) -- la espuma del filo
+		end
+		if despierta >= 1 then
+			for _, y in { -1, 1 } do
+				pon(V(0.2, 0.26, 1.3), P(0, y * 0.85, -1.3) * gira(y * 40), brillo)
+			end
+		end
+		return (pon(V(0.16, 0.44, 0.8), P(0, -0.34, -5) * gira(-30), c2))
+	end,
 	-- Un relámpago tieso: zigzag hacia adelante y hacia atrás de la empuñadura.
 	Rayo = function(pon, c1, c2, brillo, despierta)
 		pon(V(0.32, 0.36, 1.2), P(0, 0, 0), rgb(48, 44, 82), METAL)
@@ -504,6 +542,13 @@ local PODERES: { [string]: (Pon, Color3, Color3, number) -> Part } = {
 		end
 		return (pon(V(0.7, 0.7, 0.7) * t, gira(45, 0, 35), c2, VIDRIO))
 	end,
+	Marea = function(pon, c1, c2, t) -- un caracol de mar que gotea luz
+		for i = 0, 3 do
+			pon(V(0.95 - i * 0.2, 0.3, 0.95 - i * 0.2) * t, P(0.06 * i, 0.24 * i * t, 0.05 * i) * gira(0, i * 28), if i % 2 == 0 then rgb(244, 224, 226) else rgb(232, 150, 158), LISO)
+		end
+		pon(V(0.44, 0.3, 0.3) * t, P(0, 0, -0.5 * t), c2)
+		return (pon(V(0.8, 0.5, 0.9) * t, P(0, -0.16 * t, -0.1), c1))
+	end,
 	Rayo = function(pon, c1, c2, t)
 		local p = pon(V(0.8, 0.8, 0.8) * t, P(0, 0, 0), BLANCO, NEON, BOLA)
 		pon(V(1.2, 1.2, 1.2) * t, P(0, 0, 0), c1, CAMPO, BOLA)
@@ -569,32 +614,53 @@ end
 -- Lo que suelta una reliquia en su forma final, según su tipo: estrellas, piedra, agua de luz, plumas o fuego.
 local AURAS: { [number]: string } = { [4] = "FxEstrellitas", [5] = "FxCuadritos", [6] = "FxSalpica", [7] = "FxPluma", [8] = LLAMA }
 
--- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`.
+local AGARRE = P(0, -0.15, 0)
+-- Las que van de a dos, una en cada mano: cada una girada sobre su propio eje, de plano a quien la trae y con los filos hacia adentro, como
+-- las pinzas de un escarabajo. Donde no hay otra mano (el menú, un cofre) se cruzan.
+type Par = { mano: CFrame, otra: CFrame, cruza: CFrame, cruzaOtra: CFrame }
+local PARES: { [string]: Par } = {
+	Dagas = { mano = gira(0, 0, -90), otra = gira(0, 0, 90), cruza = P(0.3, -1.3, 1.1) * gira(34), cruzaOtra = P(-0.3, 1.3, 1.1) * gira(-34) * gira(0, 0, 180) },
+}
+
+-- Arma una reliquia pegada a `base` (la mano, o la piedra donde está clavada). Un poder forma su arma ahí y flota sobre `palma`; ahí mismo va
+-- la segunda de las que son dos.
 function Modelos.reliquia(base: BasePart, origen: CFrame, familia: string, rareza: number, despierta: number, palma: BasePart?): (Model, { Satelite })
 	local f = Habilidades.Familias[familia]
 	local r = Botin.de(familia, rareza)
 	local c1, c2 = Habilidades.colores(familia, despierta)
 	local brillo = if rareza >= 2 then r.color else c2
-	local m, pon = taller(base, "EnMano", origen, 1)
+	local m = taller(base, "EnMano", origen, 1)
 	local crece = 1 + math.max(0, despierta - 1) * 0.08
-	local hecha = esculpida(m, base, origen, familia, crece, c1, brillo)
-	if hecha and despierta >= 1 then -- alas, púas y runas que le salen al despertar
-		esculpida(m, base, origen, familia .. "Despierta", crece, c1, brillo)
+	local function una(de: BasePart, lugar: CFrame): BasePart
+		local hecha = esculpida(m, de, lugar, familia, crece, c1, brillo)
+		if hecha and despierta >= 1 then -- alas, púas y runas que le salen al despertar
+			esculpida(m, de, lugar, familia .. "Despierta", crece, c1, brillo)
+		end
+		if hecha then
+			return hecha
+		end
+		local _, pon = taller(de, "EnMano", lugar, 1, m)
+		return (ARMAS[familia] or CONJUROS[familia])(pon, c1, c2, brillo, despierta)
 	end
-	local punta: BasePart = hecha or (ARMAS[familia] or CONJUROS[familia])(pon, c1, c2, brillo, despierta)
+	local par = PARES[familia]
+	local punta = una(base, if par then origen * (if palma then par.mano else par.cruza) else origen)
+	local otra = if not par then nil elseif palma then una(palma, AGARRE * par.otra) else una(base, origen * par.cruzaOtra)
 	local satelites = if f.tipo == "poder" and palma then orbe(m, palma, familia, brillo, despierta) else {}
 	if f.tipo == "poder" then -- es energía: siempre suelta algo
 		local llama = familia == "Fuego" or familia == "Maldicion"
 		chispas(punta, c1, c2, if llama then 0.9 else 0.45, if llama then 14 else 9, if llama then LLAMA else nil)
 	end
-	if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
-		chispas(punta, c1, brillo, 1.5, 26, LLAMA)
-	end
-	if rareza >= 4 then -- desde Legendario, aura del color de su categoría: crece con cada paso
-		chispas(punta, r.color, r.color, 0.5 + rareza * 0.09, 4 + rareza * 3, if r.gema == 8 then LLAMA else nil)
-	end
-	if r.final then
-		chispas(punta, r.color, Color3.new(1, 1, 1), 1.1, 9, AURAS[f.tope])
+	local puntas = { punta, otra :: BasePart } -- si son dos, lo que sueltan se reparte: no pesan más que una
+	for _, p in puntas do
+		if despierta >= 2 then -- despierta del todo: llamas del color de la reliquia
+			chispas(p, c1, brillo, 1.5, 26 / #puntas, LLAMA)
+		end
+		if rareza >= 4 then -- desde Legendario, aura del color de su categoría: crece con cada paso
+			chispas(p, r.color, r.color, 0.5 + rareza * 0.09, (4 + rareza * 3) / #puntas, if r.gema == 8 then LLAMA else nil)
+		end
+		if r.final then
+			chispas(p, r.color, Color3.new(1, 1, 1), 1.1, 9 / #puntas, AURAS[f.tope])
+		end
 	end
 	if rareza >= 4 or despierta >= 1 then
 		luzEnPunta(punta, if despierta >= 1 then c1 else r.color, 9 + rareza + despierta * 4, 0.9 + despierta * 0.15)
@@ -632,8 +698,8 @@ function Modelos.ajustar(m: Model, largo: number): Vector3
 	return Vector3.new(desde[1] + hasta[1], desde[2] + hasta[2], desde[3] + hasta[3]) / 2 * k
 end
 
-local AGARRE = P(0, -0.15, 0)
--- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder.
+-- Lo que se lleva en la mano derecha: "Espada|3" (reliquia) o "PocionVida" (objeto). `palma` = la izquierda, donde flota un poder o va la
+-- segunda daga.
 function Modelos.enMano(mano: BasePart, clave: string, despierta: number, palma: BasePart?): (Model?, { Satelite })
 	local objeto = Config.Objetos[clave]
 	if objeto then

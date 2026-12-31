@@ -26,6 +26,7 @@ local Interfaz = require(script.Parent:WaitForChild("Interfaz"))
 local Invita = require(script.Parent:WaitForChild("Invita"))
 local Letreros = require(script.Parent:WaitForChild("Letreros"))
 local Marcador = require(script.Parent:WaitForChild("Marcador"))
+local Mascotas = require(script.Parent:WaitForChild("Mascotas"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local Cine = require(script.Parent:WaitForChild("Cine"))
 local Despeje = require(script.Parent:WaitForChild("Despeje"))
@@ -1101,8 +1102,13 @@ local RECIBIR: { [string]: (any) -> () } = {
 		end
 		Efectos.explosion(d.familia, d.pos, d.radio, d.grande, d.rework)
 	end,
+	mascota = Mascotas.ataca,
 	dano = function(d)
 		local aMi, mio = d.quien == yo.UserId, d.de == yo.UserId
+		if d.mascota then -- el golpe ya lo dibujó ella: aquí sólo su número
+			Efectos.dano(d, false, not mio)
+			return
+		end
 		testigo.conecto += if mio then 1 else 0
 		conecto += if mio then 1 else 0
 		local muneco = d.quien == nil and Practicas.golpe(d.pos)
@@ -1528,7 +1534,7 @@ end)
 Remotos.Botin.OnClientEvent:Connect(function(clave: string, repetida: boolean, origen: string)
 	local familia, rareza = Botin.leer(clave)
 	local function celebra()
-		if string.find(clave, "^runa|") or (familia and rareza >= 4 and not repetida) then
+		if string.find(clave, "^runa|") or string.find(clave, "^mascota|") or (familia and rareza >= 4 and not repetida) then
 			Musica.tonada("Reliquia")
 		end
 	end
@@ -1598,6 +1604,7 @@ Fiesta.iniciar()
 Marcador.iniciar()
 Paisaje.iniciar()
 Vecinos.iniciar()
+Mascotas.iniciar()
 Cazador.iniciar()
 Senal.iniciar()
 Invita.iniciar(Menu.revisar)

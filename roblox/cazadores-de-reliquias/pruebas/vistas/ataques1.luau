@@ -1,1 +1,1 @@
-escenaDeAtaques({ "Espada", "Lanza", "Martillo" }, 0)
+escenaDeAtaques({ "Espada", "Lanza", "Martillo", "Dagas" }, 0)

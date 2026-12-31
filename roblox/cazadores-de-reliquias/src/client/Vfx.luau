@@ -1590,7 +1590,7 @@ function Vfx.crater(pos: Vector3, radio: number, color: Color3, tierra: Color3, 
 end
 
 -- ===== Encendido =====
--- Cada familia pide sus dibujos y sus formas cuando alguien la saca (no todas de golpe: un celular no necesita catorce).
+-- Cada familia pide sus dibujos y sus formas cuando alguien la saca (no todas de golpe: un celular no necesita las dieciséis).
 export type Pedido = { kits: { string }?, dibujos: { string }? }
 local pedidos: { [string]: boolean } = {}
 local llegaron: { [string]: boolean } = {}

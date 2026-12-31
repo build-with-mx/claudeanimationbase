@@ -1,6 +1,6 @@
 --!strict
 -- Pestaña Jefes: un álbum. Cada jefe con su retrato (en sombra si no lo has vencido), su nivel y dónde está; su runa con tu nivel y la
--- probabilidad de hoy; cómo se le gana; lo que suelta, con las probabilidades a la vista. La última tarjeta son los cofres.
+-- probabilidad de hoy; su cría; cómo se le gana; lo que suelta, con las probabilidades a la vista. La última tarjeta son los cofres.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Compartido = ReplicatedStorage:WaitForChild("Compartido")
@@ -8,6 +8,7 @@ local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
+local Mascotas = require(Compartido:WaitForChild("Mascotas"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Idioma = require(script.Parent.Parent:WaitForChild("Idioma"))
 local Interfaz = require(script.Parent.Parent:WaitForChild("Interfaz"))
@@ -113,7 +114,7 @@ function Jefes.pintar(ctx: Kit.Ctx)
 	ctx.seccion(anchoIzq + 2, 0, anchoDer, h, function()
 		local t = { elegido, tostring(Datos.suerte()), tostring(num("Secos")), tostring(num("Nivel")) }
 		if Config.Enemigos[elegido] then
-			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. tostring(Datos.vencido(elegido)) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
+			table.insert(t, tostring(num("Runa_" .. elegido)) .. "." .. num("Faltas" .. elegido) .. "." .. num("Intentos" .. elegido) .. "." .. num("Vencido" .. elegido) .. "." .. tostring(Datos.porGanar(elegido)) .. "." .. Datos.runaPuestaEn(elegido))
 			for _, p in Config.Puestos do
 				table.insert(t, if Datos.equipo[p .. "|" .. elegido] then "1" else "0")
 			end
@@ -210,6 +211,22 @@ function Jefes.pintar(ctx: Kit.Ctx)
 					Kit.texto(lienzo, `Cae {pct(runa.caeBase)} por victoria · si no sale, sube {pct(runa.sube)}`, 2, y, ancho, 17, 14, Kit.TENUE)
 					y += 19
 				end
+			end
+			local cria = Mascotas.Todas[elegido]
+			if cria then
+				titulo("Su cría")
+				local suya = Mascotas.nivel(num("Vencido" .. elegido))
+				local c = Kit.zona(lienzo, 0, y, ancho, 48, function()
+					ctx.ir("Mascotas", elegido)
+				end)
+				c.Name = "SuMascota"
+				local valor = if suya > 0 then `Nv{suya}` else "SEGURA"
+				Kit.pieza(c, "Hueco", 0, 0, ancho, 48)
+				Kit.icono(c, cria.modelo, 4, 8, 32, if suya > 0 then nil else "silueta")
+				Kit.texto(c, if suya > 0 then cria.nombre else "Se va contigo si lo vences", 42, 4, ancho - 42 - Kit.largo(valor) - 12, 20, 17, if suya > 0 then cria.color else Kit.BLANCO)
+				Kit.arcade(c, valor, ancho - Kit.largo(valor) - 8, 7, Kit.largo(valor), 16, if suya > 0 then Kit.ORO_CLARO else Kit.VERDE, "der")
+				Kit.texto(c, (if suya > 0 then "Te mejora: " else "Con ella: ") .. Mascotas.texto(elegido, math.max(1, suya)), 42, 26, ancho - 48, 17, 14, Kit.CLARO)
+				y += 51
 			end
 			titulo("Lo que suelta (tu % de hoy)")
 			fila(jefe.poder, if Config.Escondidas[jefe.poder] then "Ella misma" else fam.nombre, if Datos.porGanar(elegido) then "SEGURA" else pct(reales.poder), fam.color)

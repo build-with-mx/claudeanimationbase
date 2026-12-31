@@ -119,9 +119,9 @@ if M.datos.parte == "cuentas" then
 	end
 	local deMas, falta, suma = {}, {}, 0
 	for id, n in salen do suma += n if not table.find(DE_COFRE, id) then table.insert(deMas, `{id} ×{n}`) end end
-	for _, id in DE_COFRE do if (salen[id] or 0) < suma * 0.12 then table.insert(falta, `{id}: {salen[id] or 0} de {suma}`) end end
+	for _, id in DE_COFRE do if (salen[id] or 0) < suma / #DE_COFRE * 0.6 then table.insert(falta, `{id}: {salen[id] or 0} de {suma}`) end end
 	revisar("El Rayo, y lo que es de cada jefe, nunca sale de un cofre", #deMas == 0 and not table.find(DE_COFRE, "Rayo"), table.concat(deMas, ", "))
-	revisar("Las cinco que sí, salen parejas", #DE_COFRE == 5 and #falta == 0, table.concat(falta, "; "))
+	revisar(`Las {#DE_COFRE} que sí, salen parejas`, #DE_COFRE >= 5 and #falta == 0, table.concat(falta, "; "))
 
 	-- ===== El cofre que ya era seguro trae una que no tienes (o, si salió de una categoría que ninguna de las que faltan alcanza, mejora una tuya) =====
 	local repite, vacio, quiza = 0, 0, 0

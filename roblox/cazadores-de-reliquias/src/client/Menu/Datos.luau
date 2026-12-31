@@ -7,6 +7,7 @@ local Compartido = ReplicatedStorage:WaitForChild("Compartido")
 local Config = require(Compartido:WaitForChild("Config"))
 local Botin = require(Compartido:WaitForChild("Botin"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
+local Mascotas = require(Compartido:WaitForChild("Mascotas"))
 local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
@@ -126,14 +127,15 @@ function Datos.accion(familia: string): Accion
 end
 
 -- ===== Ataques =====
--- Lo que suman tus runas puestas, con la misma cuenta que hace el servidor.
+-- Lo que suman tus runas puestas y tu mascota, con la misma cuenta que hace el servidor.
 local function conRunas(campo: string): number
 	local tiene: { [string]: number }, puestas: { string } = {}, {}
 	for i = 1, #Config.RanurasRuna do
 		local jefe = txt("Ranura" .. i)
 		puestas[i], tiene[jefe] = jefe, num("Runa_" .. jefe)
 	end
-	return Runas.suma(num("Nivel"), tiene, puestas, campo)
+	local cual = Mascotas.leer(txt("Mascota"))
+	return Runas.suma(num("Nivel"), tiene, puestas, campo) + (if cual then Mascotas.suma(cual, num("Vencido" .. cual), campo) else 0)
 end
 local QUE_HACE: { [string]: string } = { quemar = "Quema", lento = "Frena", congelar = "Congela", aturdir = "Aturde", elevar = "Levanta" }
 export type Dato = { icono: string, nombre: string, valor: number, texto: string }

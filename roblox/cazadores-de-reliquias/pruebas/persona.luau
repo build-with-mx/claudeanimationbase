@@ -31,6 +31,7 @@ local RAREZA, ALERTA = tonumber(M.datos.rareza), tonumber(M.datos.alerta) or 0.2
 local POCIONES, VECES, CADA = tonumber(M.datos.pociones) or 5, tonumber(M.datos.veces) or 2, tonumber(M.datos.fuertes) or 8
 local GENTE, REGRESA, NUEVOS = tonumber(M.datos.gente) or 1, tonumber(M.datos.regresa) or 35, tonumber(M.datos.nuevos)
 local LEJANIA = tonumber(M.datos.dist) or 34
+local MASCOTA = M.datos.mascota and string.split(M.datos.mascota, ":") -- «JefePiedra:3»: la cría de ese jefe, con tantas victorias
 local ESTILOS = if M.datos.estilo then { M.datos.estilo } elseif GENTE > 1 then { "mixto" } else { "lejos", "cerca" }
 local s = (tonumber(M.datos.semilla) or 1) * 7919 % 53125
 local function azar() s = (s * 171 + 11213) % 53125 return s / 53125 end
@@ -383,6 +384,7 @@ local function pelea(tipo, n, estilo)
 		p.sale, p.cansado, p.sabe, p.vuelve = 0, 0, {}, nil -- hasta cuándo va saliendo, y cuándo puede volver a esquivar
 	end
 	local gana, suma, quedo, duro, barras, caidas = 0, 0, {}, {}, {}, 0
+	local hizo, cria = 0, 0 -- el daño de todos y lo que puso la mascota
 	for vez = 1, VECES do
 		local function listos() for _, p in todos do if not vivo(p.j) then return false end end return jefe() ~= nil end
 		while not listos() do M.avanzar(1) end
@@ -399,7 +401,9 @@ local function pelea(tipo, n, estilo)
 			end
 			if not p.maximo then partida.nivel, partida.exp = p.nivel, 0 end
 			partida.consumibles.PocionVida = POCIONES
-			M.lanzarEn("servidor", function() J.ajustarVida(p.e) J.publicar(p.e) end)
+			partida.mascota = if MASCOTA then MASCOTA[1] else ""
+			if MASCOTA then partida.vencidos[MASCOTA[1]] = tonumber(MASCOTA[2]) end
+			M.lanzarEn("servidor", function() J.cambiaronRunas(p.e) J.ajustarVida(p.e) J.publicar(p.e) end)
 		end
 		for _, m in Enemigos.lista() do if m.tipo == tipo then m.vida = m.vidaMax end end
 		for i, p in todos do llega(p, if GENTE == 1 then vez % 3 else i) end
@@ -407,10 +411,12 @@ local function pelea(tipo, n, estilo)
 		for _, p in todos do hum(p.j).Health = hum(p.j).MaxHealth end
 		table.clear(peligros)
 		local ini, ultima, adentro = M.tiempo(), 1, GENTE
+		local suyos
 		local perdio, tenia, toda = 0, hum(todos[1].j).Health, hum(todos[1].j).MaxHealth -- la vida que le quitan al primero, en barras completas
 		while jefe() and adentro > 0 and M.tiempo() - ini < 400 and #M.errores == 0 do
 			local b, ahora = jefe(), M.tiempo()
 			ultima = b:GetAttribute("Vida") / b:GetAttribute("VidaMax")
+			for _, m in Enemigos.lista() do if m.tipo == tipo then suyos = m.entidad.usos[todos[1].j] or suyos end end
 			for i = #peligros, 1, -1 do if peligros[i].hasta < ahora - 0.2 then table.remove(peligros, i) end end
 			adentro = 0
 			for i, p in todos do
@@ -429,6 +435,7 @@ local function pelea(tipo, n, estilo)
 			tenia = tiene
 		end
 		local queda = if jefe() then ultima else 0
+		for con, x in suyos or {} do hizo, cria = hizo + x, cria + (if con == "Mascota" then x else 0) end
 		gana += if queda == 0 then 1 else 0
 		suma += queda
 		table.insert(quedo, math.floor(queda * 100)) table.insert(duro, math.floor(M.tiempo() - ini)) table.insert(barras, string.format("%.1f", perdio))
@@ -448,7 +455,7 @@ local function pelea(tipo, n, estilo)
 	local suya = todos[1].j
 	print(string.format("   CASO %s nivel %d %s%s (vida %d, %d pociones, esquiva %.0f%%): gana %d de %d | al jefe le quedaba (%%): %s | segundos: %s | barras perdidas: %s%s", tipo, n,
 		if estilo == "mixto" then `{GENTE} juntos{if NUEVOS then ` (los demás de nivel {NUEVOS})` else ""}, con {poder} y {arma} ` elseif estilo == "cerca" then "cerca con " .. arma else "lejos con " .. poder, todos[1].rareza,
-		if hum(suya) then hum(suya).MaxHealth else 0, POCIONES, ESQUIVA * 100, gana, VECES, table.concat(quedo, " "), table.concat(duro, " "), table.concat(barras, " "), if GENTE > 1 then ` | caídas: {caidas}` else ""))
+		if hum(suya) then hum(suya).MaxHealth else 0, POCIONES, ESQUIVA * 100, gana, VECES, table.concat(quedo, " "), table.concat(duro, " "), table.concat(barras, " "), (if GENTE > 1 then ` | caídas: {caidas}` else "") .. (if MASCOTA then string.format(" | la mascota hizo el %.1f%% del daño", 100 * cria / math.max(1, hizo)) else "")))
 	return gana, suma / VECES
 end
 

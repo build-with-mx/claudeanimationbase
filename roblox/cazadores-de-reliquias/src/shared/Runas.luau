@@ -68,8 +68,20 @@ local TEXTOS = {
 	{ "energia", "+%s%% de recuperación de energía" },
 	{ "monedas", "+%s%% de monedas" },
 	{ "vida", "+%s%% de vida" },
+	{ "cura", "te curas %s%% más rápido" },
 	{ "suerte", "+%s%% de suerte" },
 }
+-- Todo lo que da algo (una runa, una mascota), en un renglón. `valor`: cuánto da de cada cosa, en %.
+function Runas.frase(valor: (campo: string) -> number): string
+	local partes = {}
+	for _, t in TEXTOS do
+		local v = valor(t[1])
+		if v > 0 then
+			table.insert(partes, string.format(t[2], string.format("%g", v), Config.Renacer.Espera / 60))
+		end
+	end
+	return table.concat(partes, " · ")
+end
 
 -- Lo que vale un efecto en ese nivel, en % (0 = esa runa no lo da, o no la tienes).
 function Runas.valor(jefe: string, nivel: number, campo: string): number
@@ -87,14 +99,9 @@ function Runas.romano(nivel: number): string
 end
 
 function Runas.texto(jefe: string, nivel: number): string
-	local partes = {}
-	for _, t in TEXTOS do
-		local v = Runas.valor(jefe, nivel, t[1])
-		if v > 0 then
-			table.insert(partes, string.format(t[2], string.format("%g", v), Config.Renacer.Espera / 60))
-		end
-	end
-	return table.concat(partes, " · ")
+	return Runas.frase(function(campo: string): number
+		return Runas.valor(jefe, nivel, campo)
+	end)
 end
 
 -- % de que caiga con suerte ×1, contando las victorias que llevas sin que salga.

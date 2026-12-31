@@ -216,10 +216,11 @@ function crear(tipo: string, casa: Vector3): Enemigo
 				m.objetivo = atacante.jugador
 			end
 			Combate.anotar(m.entidad, atacante, con or familia, quitada)
+			m.ultima = familia or m.ultima -- si lo remata la mascota de alguien, cae como lo venían golpeando
 			m.vida -= quitada
 			m.raiz:SetAttribute("Vida", math.ceil(m.vida))
 			if m.vida <= 0 then
-				morir(m, familia)
+				morir(m, m.ultima)
 			end
 		end,
 		curar = function() end,

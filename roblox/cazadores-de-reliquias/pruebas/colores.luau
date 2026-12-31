@@ -1,5 +1,5 @@
 -- Los dos colores de cada reliquia: con el Rework I se le suma el segundo y con el II va entera en él. Que se note en los botones, en el menú y en lo
--- que hacen los demás, y que con internet lento salga el color de siempre en vez de un hueco. (Que cada uno de los 56 ataques cambie lo revisa `peso`.)
+-- que hacen los demás, y que con internet lento salga el color de siempre en vez de un hueco. (Que cada ataque cambie lo revisa `peso`.)
 -- PARTES: parte=menu | parte=lento
 local PARTE = M.datos.parte or "menu"
 local deQuien = if PARTE == "lento" then vestirNuevo() else vestir()
@@ -42,7 +42,7 @@ if PARTE == "menu" then
 			end
 		end
 	end
-	revisar("Cada dibujo de las 14 reliquias tiene su gemelo en el segundo color", #mal == 0 and n > 150, `{n} dibujos; {table.concat(mal, ", ")}`)
+	revisar("Cada dibujo de cada reliquia tiene su gemelo en el segundo color", #mal == 0 and n > 150, `{n} dibujos; {table.concat(mal, ", ")}`)
 	-- los dos colores se distinguen
 	local parecidos = {}
 	for _, familia in Hab.Orden do

@@ -1078,5 +1078,113 @@
   "nombre": "Escarchado",
   "grupo": "chico",
   "que": "Guerrero escarchado: yelmo olivo de ala ancha, ojos azules y media cara tomada por el hielo"
+ },
+ {
+  "celda": 180,
+  "nombre": "CriaPiedra",
+  "grupo": "mascota",
+  "que": "Guardiancito: cubito de piedra con musgo y retoño, ojo ámbar en marco de oro y chapetas turquesa"
+ },
+ {
+  "celda": 181,
+  "nombre": "CriaAlba",
+  "grupo": "mascota",
+  "que": "Albita: espadita viva ladeada, de un ojo rosa, con moño y alitas de oro"
+ },
+ {
+  "celda": 182,
+  "nombre": "CriaFaraon",
+  "grupo": "mascota",
+  "que": "Faraoncito: tocado a rayas, carita de oro con ojos verdes enormes y barbita"
+ },
+ {
+  "celda": 183,
+  "nombre": "CriaAutomata",
+  "grupo": "mascota",
+  "que": "Tuerca: cajita de cobre con foquito en la antena, un ojo ámbar grande y otro chico celeste"
+ },
+ {
+  "celda": 184,
+  "nombre": "CriaGuerra",
+  "grupo": "mascota",
+  "que": "Guerrerito: casco morado con penacho rojo, ojos de ascua, espadita y escudo"
+ },
+ {
+  "celda": 185,
+  "nombre": "CriaFenix",
+  "grupo": "mascota",
+  "que": "Polluelo de Ceniza: cabezota roja con copete de llama, piquito y pancita gris"
+ },
+ {
+  "celda": 186,
+  "nombre": "CriaLeviatan",
+  "grupo": "mascota",
+  "que": "Leviatancito: cabezota marina con aletas, cuernitos de coral, ojos celestes y colita"
+ },
+ {
+  "celda": 187,
+  "nombre": "CriaDragon",
+  "grupo": "mascota",
+  "que": "Dragoncito de Jade: cabezota verde con cuernitos, ojos violeta, bigotes de oro y una alita"
+ },
+ {
+  "celda": 188,
+  "nombre": "CriaDios",
+  "grupo": "mascota",
+  "que": "Diosecito Olvidado: cabecita de piedra con gorro de oro, ojos celestes y dos tablillas que flotan"
+ },
+ {
+  "celda": 189,
+  "nombre": "Huella",
+  "grupo": "menu",
+  "que": "Mascotas: huella de patita dorada, almohadilla grande y cuatro deditos"
+ },
+ {
+  "celda": 190,
+  "nombre": "Dagas",
+  "grupo": "familia",
+  "que": "Dagas del Escarabajo: dos dagas curvas turquesa con lomo de oro y el escarabajo en medio"
+ },
+ {
+  "celda": 191,
+  "nombre": "Dagas2",
+  "grupo": "ataque",
+  "que": "Danza de filos (circulo): Giras cortando tres veces"
+ },
+ {
+  "celda": 192,
+  "nombre": "Dagas3",
+  "grupo": "ataque",
+  "que": "Vuelo del escarabajo (embestida): Cruzas de lado a lado"
+ },
+ {
+  "celda": 193,
+  "nombre": "Dagas4",
+  "grupo": "ataque",
+  "que": "Mil escarabajos (area): El enjambre"
+ },
+ {
+  "celda": 194,
+  "nombre": "Marea",
+  "grupo": "familia",
+  "que": "Reliquia de la Marea: caracol de mar de nácar con una gota azul"
+ },
+ {
+  "celda": 195,
+  "nombre": "Marea2",
+  "grupo": "ataque",
+  "que": "Remolino: embudo de agua con un brazo que da la vuelta"
+ },
+ {
+  "celda": 196,
+  "nombre": "Marea3",
+  "grupo": "ataque",
+  "que": "Cabalgar la ola: una ola que avanza con la cresta enroscada"
+ },
+ {
+  "celda": 197,
+  "nombre": "Marea4",
+  "grupo": "ataque",
+  "que": "Maremoto: la ola gigante con la cola de una ballena"
  }
 ]

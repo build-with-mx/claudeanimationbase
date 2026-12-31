@@ -15,6 +15,7 @@ local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Mascotas = require(Compartido:WaitForChild("Mascotas"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Combate = require(script.Parent.Combate)
 local Cortinas = require(script.Parent.Cortinas)
@@ -74,6 +75,10 @@ local function llenar(p: Datos.Partida)
 			end
 		end
 	end
+	for jefe in Mascotas.Todas do
+		p.vencidos[jefe] = math.max(p.vencidos[jefe] or 0, Mascotas.Victorias[Mascotas.Maximo])
+	end
+	p.mascota = if p.mascota == "" then "JefeDragon" else p.mascota
 	for _, id in Config.OrdenObjetos do
 		p.consumibles[id] = Config.TopeObjetos
 	end
@@ -397,6 +402,7 @@ local function conNivel(suya: Datos.Partida, nivel: number): Datos.Partida
 	for i = 1, Runas.lugares(nivel) do -- las de los más fuertes
 		p.ranuras[i] = Config.OrdenJefes[ultimo + 1 - i] or ""
 	end
+	p.mascota = if p.mascota == "" then Mascotas.mejor(p.vencidos) or "" else p.mascota
 	for _, id in Config.OrdenObjetos do
 		p.consumibles[id] = math.max(p.consumibles[id] or 0, 10)
 	end

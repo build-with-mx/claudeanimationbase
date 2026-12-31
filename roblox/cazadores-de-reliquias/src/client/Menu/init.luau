@@ -1,5 +1,5 @@
 --!strict
--- El menú: pantalla completa en pixel art. Seis pestañas grandes (Misiones, Héroe, Reliquias, Jefes, Mapa, Tienda) y tres chicas
+-- El menú: pantalla completa en pixel art. Siete pestañas grandes (Misiones, Héroe, Reliquias, Mascotas, Jefes, Mapa, Tienda) y tres chicas
 -- (Guía, Ajustes y, sólo para quien hizo el juego, Pruebas). Cada pestaña vive en su módulo; las piezas, en Kit.
 -- Mientras está abierto el mundo se oscurece y la pantalla de juego se esconde (los anuncios esperan). Todo lo que se crea al abrir
 -- se destruye al cerrar: no quedan conexiones, animaciones ni copias en 3D.
@@ -28,11 +28,11 @@ local Menu = {}
 
 local PESTANAS: { [string]: Kit.Pestana } = {
 	Misiones = require(script:WaitForChild("Misiones")), Heroe = require(script:WaitForChild("Heroe")), Reliquias = Reliquias, Jefes = require(script:WaitForChild("Jefes")),
-	Mapa = require(script:WaitForChild("Mapa")), Tienda = require(script:WaitForChild("Tienda")),
+	Mapa = require(script:WaitForChild("Mapa")), Tienda = require(script:WaitForChild("Tienda")), Mascotas = require(script:WaitForChild("Mascotas")),
 	Guia = require(script:WaitForChild("Guia")), Ajustes = require(script:WaitForChild("Ajustes")), Pruebas = require(script:WaitForChild("Pruebas")),
 }
 -- cuál y su dibujo
-local GRANDES = { { "Misiones", "Mision" }, { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Jefes", "JefePiedra" }, { "Mapa", "Secretos" }, { "Tienda", "Tienda" } }
+local GRANDES = { { "Misiones", "Mision" }, { "Heroe", "Cabeza" }, { "Reliquias", "Fuerza" }, { "Mascotas", "Huella" }, { "Jefes", "JefePiedra" }, { "Mapa", "Secretos" }, { "Tienda", "Tienda" } }
 local function chicas(): { { string } }
 	local lista = { { "Guia", "Guia" }, { "Ajustes", "Ajustes" } }
 	if yo:GetAttribute("Prueba") or yo:GetAttribute("Prestado") then -- el servidor se lo pone sólo a quien hizo el juego, y a quien él le prestó nivel
@@ -40,7 +40,7 @@ local function chicas(): { { string } }
 	end
 	return lista
 end
-local TITULOS: { [string]: string } = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
+local TITULOS: { [string]: string } = { Misiones = "MISIONES", Heroe = "HÉROE", Reliquias = "RELIQUIAS", Mascotas = "MASCOTAS", Jefes = "JEFES", Mapa = "MAPA", Tienda = "TIENDA", Guia = "GUÍA", Ajustes = "AJUSTES", Pruebas = "PRUEBAS" }
 local CON_PARTES = { "Misiones", "Reliquias", "Mapa", "Tienda" }
 -- Los nombres de antes (los usan la forja, el altar y la tienda del refugio) y a dónde llevan hoy.
 local ANTES: { [string]: string } = {
@@ -117,7 +117,7 @@ local function medir()
 	Kit.E = e
 	if enBarra then
 		local libre = (v.Y - arriba) / e
-		local baja = math.floor(math.clamp(libre - ALTO_MIN, 0, ASOMA))
+		local baja = math.floor(math.clamp(libre - 44 * #GRANDES, 0, ASOMA)) -- primero, que cada pestaña grande mida lo que un dedo
 		plano.x, plano.y, plano.w, plano.h = 0, arriba / e + baja, v.X / e, libre - baja
 		plano.cx, plano.cy, plano.cw, plano.hueco = hx / e, (arriba - CABECERA * e) / e, hw / e, baja
 	else
@@ -468,10 +468,10 @@ local function armarRiel(r: Frame)
 		b:SetAttribute("Grande", true)
 		local cara = Kit.pieza(b, "Pestana", 0, 1, 68, alto - 2)
 		cara.Name = "Cara"
-		local lado = if alto >= 62 then 64 elseif alto >= 50 then 48 else 32
+		local lado = if alto >= 62 then 64 elseif alto >= 50 then 48 elseif alto >= 44 then 43 else 32
 		local dibujo = Kit.icono(b, p[2], (66 - lado) / 2, (alto - lado) / 2, lado)
 		dibujo.Name = "Dibujo"
-		if lado == 48 and dibujo:IsA("ImageLabel") and UserInputService.TouchEnabled then
+		if lado ~= 64 and lado ~= 32 and dibujo:IsA("ImageLabel") and UserInputService.TouchEnabled then
 			dibujo.ResampleMode = Enum.ResamplerMode.Pixelated -- en celular cada punto son varios pixeles: así también sale nítido
 		end
 		botonDe[p[1]] = b
@@ -581,7 +581,7 @@ end
 local function esToque(x: InputObject): boolean
 	return x.UserInputType == Enum.UserInputType.MouseButton1 or x.UserInputType == Enum.UserInputType.Touch
 end
-local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Compradas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Secos = true, Diario = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true, Encargo = true, MisionLista = true, MisionVa = true, Trabajo = true, TrabajoVa = true, Hechos = true }
+local MIRA: { [string]: boolean } = { Arma = true, Poder = true, Puntos = true, Monedas = true, Compradas = true, Esencias = true, CambioPoder = true, Nivel = true, SuerteRunas = true, Secos = true, Diario = true, Exp = true, ExpSubir = true, Mision = true, Prueba = true, Encargo = true, MisionLista = true, MisionVa = true, Trabajo = true, TrabajoVa = true, Hechos = true, Mascota = true }
 local INICIOS = { "Atr", "Rework", "Puesto_", "Pase", "Ajuste", "Vencido", "Inmortal", "Runa_", "Ranura", "Faltas", "Intentos", "Rel", "Abre", "Infernales", "Obj_" }
 local function mostrar(dato: any?)
 	if abierto then

@@ -12,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Aldea = require(ReplicatedStorage.Compartido.Aldea)
 local Config = require(ReplicatedStorage.Compartido.Config)
 local Imagenes = require(ReplicatedStorage.Compartido.Imagenes)
+local Mascotas = require(ReplicatedStorage.Compartido.Mascotas)
 local Canciones = require(ReplicatedStorage.Compartido.Canciones)
 local Ventas = require(ReplicatedStorage.Compartido.Ventas)
 local Fichas = require(script.Parent.Fichas)
@@ -32,8 +33,8 @@ local CHICOS: { [string]: { cuerpo: number, arma: Arma? } } = {
 -- Juegos de piezas sueltas y cuánto crecen respecto a como se esculpieron: los riscos se hacen chicos para no gastar triángulos,
 -- las armas grandes para que tengan más detalle. Los últimos son las formas de los ataques (client/Vfx).
 local JUEGOS: { [string]: number } = {
-	Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Selva = 1, Aldea = 1, Hitos = 2, Rio = 1, Roja = 1, Gigantes = 2, Tumba = 2, Fortaleza = 2, Templo = 2, Suelos = 2, Alborada = 2, Glaciar = 2, Nieve = 1, Fundicion = 1, Nido = 1, Abismo = 1, Cima = 1, Atrio = 1, Puertas = 1, Armas = 0.5, Equipo = 0.5,
-	Hielo = 1, Golpe = 1, Escombros = 1, PoderAlas = 1, PoderColoso = 1, PoderCosmos = 1, PoderDivino = 1, PoderDragon = 1, PoderFaraon = 1, PoderFenix = 1, PoderFuego = 1, PoderJade = 1, PoderLuz = 1, PoderMar = 1,
+	Plantas = 1, Riscos = 3, Ruinas = 1, Campamento = 1, Selva = 1, Aldea = 1, Hitos = 2, Rio = 1, Roja = 1, Gigantes = 2, Tumba = 2, Fortaleza = 2, Templo = 2, Suelos = 2, Alborada = 2, Glaciar = 2, Nieve = 1, Fundicion = 1, Nido = 1, Abismo = 1, Cima = 1, Atrio = 1, Puertas = 1, Armas = 0.5, Armas2 = 0.5, Equipo = 0.5,
+	Hielo = 1, Golpe = 1, Escombros = 1, PoderAlas = 1, PoderColoso = 1, PoderCosmos = 1, PoderDagas = 1, PoderDivino = 1, PoderDragon = 1, PoderFaraon = 1, PoderFenix = 1, PoderFuego = 1, PoderJade = 1, PoderLuz = 1, PoderMar = 1, PoderMarea = 1,
 	PoderRayo = 1, PoderRoca = 1, PoderSegador = 1, PoderSombra = 1,
 }
 -- articulación, pieza que mueve, de qué cuelga y el punto donde gira
@@ -312,6 +313,9 @@ function Plantillas.iniciar()
 	end
 	for _, v in Aldea.Vecinos do
 		traer(v.id)
+	end
+	for _, m in Mascotas.Todas do
+		traer(m.modelo, m.alto)
 	end
 	for nombre, crece in JUEGOS do
 		local ficha = Fichas[nombre]

@@ -1540,9 +1540,9 @@ def capa_dibujo(cual):
         largo = np.array([3, 6, 9, 4, 7, 2, 8, 5])[(u // 2) % 8]
         pon((v >= 5) & (v < 5 + largo) & ((u < 16) | (u > 33)), "musgo", 0)
         pon((v >= 5) & (v < 6 + largo // 3), "musgo", 1)
-        R = np.zeros((H, W), bool)                                 # runa: cuadros y greca
+        R = np.zeros((H, W), bool)                                 # runa: cuadros y un colgante escalonado
         cuadros(R, 12, 20, 20, 3)
-        rect(R, 20, 44, 4, 8), rect(R, 14, 48, 16, 3)
+        rect(R, 14, 46, 16, 3), rect(R, 17, 49, 10, 3), rect(R, 20, 52, 4, 3)
         pon(R, "turquesa")
         G = np.zeros((H, W), bool)
         marco(G, 9, 17, 26, 26, 1)
@@ -1585,8 +1585,10 @@ def capa_dibujo(cual):
         pon(r <= 13, "fuegoLuz")
         pon(r <= 10.5, "obsidiana", 0, 1)
         pon((r <= 10.5) & (np.hypot(x + 3, v - 27) < 4), "obsidiana", 2, 1)
-        for du, dv in ((0, 1), (0, -1), (1, 0), (-1, 0)):         # picos de la corona
+        for du, dv in ((0, 1), (0, -1), (1, 0), (-1, 0)):         # los ocho picos de la corona: cuatro derechos…
             pon((np.abs(x - du * 16) < (1.5 if du == 0 else 2.5)) & (np.abs(v - 30 - dv * 16) < (1.5 if dv == 0 else 2.5)), "bronce", 2)
+        for du, dv in ((1, 1), (1, -1), (-1, 1), (-1, -1)):       # …y cuatro en diagonal
+            pon((np.abs(x - du * 11.5) < 1.6) & (np.abs(v - 30 - dv * 11.5) < 1.6), "bronce", 2)
         for k in range(4):                                         # lágrimas de fuego que caen del eclipse
             pon((np.abs(x) < 4 - k) & (v >= 50 + k * 4) & (v < 54 + k * 4), "bronce", 1 - k * 0.5)
         pon((np.abs(x) < 1) & (v >= 51) & (v < 60), "rojo", 2)

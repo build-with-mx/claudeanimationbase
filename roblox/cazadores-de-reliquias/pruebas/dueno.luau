@@ -47,8 +47,8 @@ revisar("Respeta el arma, el poder, el casco y los ajustes que ya tenía", p().a
 local bolsa = {}
 for _, lugar in { a.Character, a:FindFirstChildOfClass("Backpack") } do for _, t in lugar:GetChildren() do if t:IsA("Tool") then bolsa[t:GetAttribute("Id")] = true end end end
 local armas = 0
-for _, f in Habilidades.Orden do if Habilidades.Familias[f].tipo == "arma" and bolsa[f] then armas += 1 end end
-revisar("En su barra están las 7 armas, su poder y los 4 objetos", armas == 7 and bolsa.Rayo and bolsa.PocionVida and bolsa.PocionEnergia and bolsa.Amuleto and bolsa.PiedraRegreso, armas)
+for _, f in Habilidades.Orden do if Habilidades.Familias[f].tipo == "arma" then armas += if bolsa[f] then 1 else -100 end end
+revisar("En su barra están todas las armas, su poder y los 4 objetos", armas >= 7 and bolsa.Rayo and bolsa.PocionVida and bolsa.PocionEnergia and bolsa.Amuleto and bolsa.PiedraRegreso, armas)
 revisar("Su partida normal quedó aparte, tal cual", p().antes ~= nil and p().antes.nivel == 7 and p().antes.monedas == 321 and p().antes.reliquias.Lanza == 1 and p().antes.reliquias.Hielo == nil and p().antes.atributos.Vida == 6 and p().antes.puntos == 3 and p().antes.antes == nil)
 
 -- la pestaña
@@ -63,7 +63,7 @@ for _, f in Habilidades.Orden do
 	local lleva = if Habilidades.Familias[f].tipo == "arma" then p().arma else p().poder
 	if lleva ~= f or not t or t:GetAttribute("Id") ~= f or a.PlayerGui.Menu.Enabled then table.insert(malas, f) end
 end
-revisar("Con un toque cambia a cualquiera de las 14, sin altar, y el menú se quita", #malas == 0, table.concat(malas, ", "))
+revisar("Con un toque cambia a cualquiera, sin altar, y el menú se quita", #malas == 0, table.concat(malas, ", "))
 revisar("…y sigue con todo al máximo", (completa(p())))
 -- el altar no la hace esperar
 teletransportar(a, M.workspace.Mapa.AltarPoderes.Position.X, M.workspace.Mapa.AltarPoderes.Position.Z + 8) M.avanzar(0.6)

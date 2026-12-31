@@ -1,6 +1,6 @@
 -- Armas, objetos y equipo de pixel art: se arman completos, con los colores de su familia y su categoría, y si su modelo
 -- tarda en llegar mientras tanto se ven los de bloques.
-M.ponerModelos({ Armas = piezasDe("Armas"), Equipo = piezasDe("Equipo") })
+M.ponerModelos({ Armas = piezasDe("Armas"), Armas2 = piezasDe("Armas2"), Equipo = piezasDe("Equipo") })
 M.iniciar(FUENTES)
 M.avanzar(3)
 local J, Hab = M.modulo("ServerScriptService/Juego/Jugadores"), M.modulo("ReplicatedStorage/Compartido/Habilidades")
@@ -50,7 +50,7 @@ for _, f in Hab.Orden do
 	end
 	if not (cuantas[2] > cuantas[1]) then table.insert(sinCrecer, `{f} {cuantas[1]} → {cuantas[2]}`) end
 end
-revisar("Las 14 tienen su modelo", #faltan == 0, table.concat(faltan, ", "))
+revisar("Las 16 tienen su modelo", #faltan == 0, table.concat(faltan, ", "))
 revisar("Brillan del color de su familia o su categoría", #sinColor == 0, table.concat(sinColor, ", "))
 revisar("Al despertar les salen piezas", #sinCrecer == 0, table.concat(sinCrecer, ", "))
 revisar("Van bien pegadas a la mano y no estorban", #flojas == 0, table.concat(flojas, ", "))
@@ -105,6 +105,6 @@ M.lanzarEn(a, function()
 		end
 	end
 end)
-revisar("Los ataques de las 14 familias están completos", #incompletas == 0, table.concat(incompletas, ", "))
+revisar("Los ataques de todas las familias están completos", #incompletas == 0, table.concat(incompletas, ", "))
 revisar("Sin errores", #M.errores == 0, table.concat(M.errores, " | "))
 fin()

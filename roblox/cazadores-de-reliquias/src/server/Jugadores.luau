@@ -13,6 +13,7 @@ local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Relieve = require(Compartido:WaitForChild("Relieve"))
 local Remotos = require(Compartido:WaitForChild("Remotos"))
+local Mascotas = require(Compartido:WaitForChild("Mascotas"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Trabajos = require(Compartido:WaitForChild("Trabajos"))
 local Datos = require(script.Parent.Datos)
@@ -144,9 +145,25 @@ end
 local function puntosEn(e: Estado, atributo: string): number
 	return e.partida.atributos[atributo] * peso(e)
 end
--- Lo que suman tus runas puestas (0.1 = +10%).
+-- Lo que suman tus runas puestas y la mascota que llevas (0.1 = +10%).
 local function runa(e: Estado, campo: string): number
-	return Runas.suma(e.partida.nivel, e.partida.runas, e.partida.ranuras, campo)
+	local p = e.partida
+	return Runas.suma(p.nivel, p.runas, p.ranuras, campo) + Mascotas.suma(p.mascota, p.vencidos[p.mascota] or 0, campo)
+end
+-- Por cuánto multiplica sus ataques con esa reliquia. La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las
+-- parte `Combate.golpear`.
+local function fuerzaDe(e: Estado, familia: string, rework: number): number
+	local p, tipo = e.partida, Habilidades.Familias[familia].tipo
+	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
+	return Config.fuerza(atributo, Config.nivelReliquia(p.experiencia[familia] or 0), rework) * (1 + runa(e, "fuerza") + runa(e, tipo))
+end
+-- Cuánto daño por segundo hace golpeando con lo que trae en la mano, sin contar sus demás ataques (de ahí sale lo que pega su mascota).
+function Jugadores.porSegundo(e: Estado): number
+	local p = e.partida
+	local familia = if e.modo == "poder" and p.poder ~= "" then p.poder else p.arma
+	local rareza, rework = p.reliquias[familia] or 1, p.reworks[familia][1]
+	local h, r = Botin.con(familia, Habilidades.Familias[familia].habilidades[1], rareza, rework), Botin.de(familia, rareza)
+	return h.dano * (h.golpes or 1) * r.dano * fuerzaDe(e, familia, rework) / (h.espera * r.espera)
 end
 local function vidaMaxima(e: Estado): number
 	local base = Config.Jugador.VidaBase + puntosEn(e, "Vida") * Config.Jugador.VidaPorPunto + bono(e.partida, "vida")
@@ -251,6 +268,7 @@ local function publicar(e: Estado)
 	for i, jefe in p.ranuras do
 		j:SetAttribute("Ranura" .. i, jefe)
 	end
+	j:SetAttribute("Mascota", Mascotas.clave(p.mascota, p.vencidos[p.mascota] or 0)) -- la que va con él: con esto la dibujan todos
 	j:SetAttribute("SuerteRunas", runa(e, "suerte"))
 	j:SetAttribute("Infernales", p.infernales)
 	j:SetAttribute("Secos", p.secos)
@@ -284,7 +302,7 @@ local function publicar(e: Estado)
 end
 Jugadores.publicar = publicar
 
--- Tras poner, quitar o mejorar una runa.
+-- Tras poner, quitar o mejorar una runa, o cambiar de mascota.
 function Jugadores.cambiaronRunas(e: Estado)
 	conservarParte(e)
 	publicar(e)
@@ -529,11 +547,13 @@ end
 -- Vencer a alguien también enseña, pero sólo a lo que usaste contra él: cada reliquia recibe según la vida que quitó.
 function Jugadores.expVictoria(j: Player, cantidad: number, usos: { [string]: number }?)
 	local total = 0
-	for _, vida in usos or {} do
-		total += vida
+	for familia, vida in usos or {} do
+		total += if familia == Combate.MASCOTA then 0 else vida
 	end
 	for familia, vida in usos or {} do
-		Jugadores.darExpReliquia(j, familia, cantidad * vida / total)
+		if familia ~= Combate.MASCOTA then
+			Jugadores.darExpReliquia(j, familia, cantidad * vida / total)
+		end
 	end
 end
 
@@ -829,6 +849,29 @@ end
 -- El botín de un jefe para una persona: cada cosa con su propio sorteo (nunca suelta todo) y siempre sus esencias.
 -- `merito` sale del daño que hizo y `mejor` es quien más hizo del grupo.
 Jugadores.alGanarArma = nil :: ((j: Player, id: string, rareza: number) -> ())? -- la escena de empuñar un arma que era un jefe (Escondidas)
+-- Su cría: la primera vez que lo vences es tuya y sale a acompañarte (si escogiste no llevar ninguna, se queda guardada); después, crece.
+local function criar(e: Estado, jefe: string)
+	local suya, p, j = Mascotas.Todas[jefe], e.partida, e.jugador
+	local van = p.vencidos[jefe] or 0
+	local nivel = Mascotas.nivel(van)
+	if not suya or nivel == Mascotas.nivel(van - 1) then
+		return
+	end
+	if nivel == 1 then
+		local primera = true
+		for otro, veces in p.vencidos do
+			primera = primera and (otro == jefe or veces < 1)
+		end
+		if primera or p.mascota ~= "" then
+			p.mascota = jefe
+		end
+		warn(`[Testigo] mascota {jefe}: nivel {p.nivel}`)
+		Remotos.Botin:FireClient(j, `mascota|{jefe}|1`, false, Config.Enemigos[jefe].nombre)
+	else
+		Jugadores.aviso(j, `🐾 {suya.nombre} creció a nivel {nivel} · {Mascotas.texto(jefe, nivel)}`, "nivel")
+	end
+	Jugadores.cambiaronRunas(e)
+end
 function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: boolean?)
 	local e = estados[j]
 	local info = Config.Enemigos[tipo]
@@ -874,6 +917,7 @@ function Jugadores.premioJefe(j: Player, tipo: string, merito: number?, mejor: b
 		darObjetoAlAzar(j, p)
 	end
 	Jugadores.darEsencias(j, jefe.esencias + (if mejor then Config.Jefe.EsenciasDelMejor else 0))
+	criar(e, tipo)
 	Jugadores.mision(j, jefe.mision)
 end
 
@@ -1466,12 +1510,7 @@ local function usar(j: Player, familia: unknown, indice: unknown, apunta: unknow
 		local lejos = Combate.despejado(pos, dir, math.min(hacia.Magnitude, h.alcance))
 		punto = Relieve.avanza(pos, dir * lejos)
 	end
-	local atributo = if tipo == "arma" then p.atributos.Arma else p.atributos.Poder
-	local nivel = Config.nivelReliquia(p.experiencia[familia] or 0)
-	local fuerza = Config.fuerza(atributo, nivel, rework)
-	-- La runa de fuerza y la de ese tipo se suman antes de multiplicar. En la zona roja las parte `Combate.golpear`.
-	fuerza *= 1 + runa(e, "fuerza") + runa(e, tipo)
-	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerza, dir, punto, rework, combo)
+	Combate.ejecutar(e.entidad, familia, indice, rareza, fuerzaDe(e, familia, rework), dir, punto, rework, combo)
 end
 
 -- ===== Moverse =====
@@ -1655,7 +1694,7 @@ local function ticRapido(e: Estado, dt: number)
 		if Config.dentro(Config.Pueblo, pos) then
 			h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * Config.Jugador.CuraPueblo * dt)
 		elseif ahora - ent.golpeado > Config.Jugador.EsperaCura then
-			h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * Config.Jugador.CuraPorSegundo * dt)
+			h.Health = math.min(h.MaxHealth, h.Health + h.MaxHealth * Config.Jugador.CuraPorSegundo * (1 + runa(e, "cura") * peso(e)) * dt)
 		end
 	end
 end

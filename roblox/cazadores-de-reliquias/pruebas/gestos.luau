@@ -53,7 +53,7 @@ local function remata(familia, ya)
 end
 local X, Z = 118, 110
 
--- ===== los catorce, parado =====
+-- ===== los dieciséis, parado =====
 local PISO
 local flojos, seguidos, hundidos, tirones, golpes = {}, {}, {}, {}, {}
 for _, f in Hab.Orden do
@@ -88,7 +88,7 @@ for i, a in Hab.Orden do
 		if d < 45 then table.insert(iguales, `{a}-{Hab.Orden[k]} {math.floor(d)}°`) end
 	end
 end
-revisar("Los catorce gestos son distintos", #iguales == 0, table.concat(iguales, ", "))
+revisar("Los dieciséis gestos son distintos", #iguales == 0, table.concat(iguales, ", "))
 
 -- ===== a tiempo: la espada de la mano baja cuando cae la gigante =====
 darReliquia(j, "Espada", 3, 30, 2)
@@ -104,14 +104,14 @@ end
 revisar("El brazo sube y cae junto con la espada gigante (0.49 s)", alta and alta > 0.2 and alta < 0.45 and baja and math.abs(baja - 0.49) < 0.1, `arriba a los {alta}, abajo a los {baja}`)
 
 -- ===== corriendo: sólo de la cintura para arriba =====
-local function rodilla(corre)
+local function rodilla(corre, sinRemate)
 	ponte(X, Z)
 	if corre then
 		r.destino, r.cerca = v3(X, 3, Z - 70), 1
 		M.avanzar(0.6)
 	end
 	local antes = juntas()
-	remata("Martillo", false)
+	if not sinRemate then remata("Martillo", false) end
 	local pierna, brazo = 0, 0
 	for _ = 1, 14 do
 		un()
@@ -124,7 +124,8 @@ end
 darReliquia(j, "Martillo", 3, 30, 2)
 local parado = rodilla(false)
 local p2, b2 = rodilla(true)
-revisar("Parado dobla las rodillas; corriendo sigue corriendo y mueve los brazos", parado > 60 and p2 < 40 and b2 > 90, `rodilla {math.floor(parado)}° / {math.floor(p2)}°, brazo {math.floor(b2)}°`)
+local p0 = rodilla(true, true) -- lo que dobla la rodilla sólo por correr: depende de en qué paso lo agarre
+revisar("Parado dobla las rodillas; corriendo sigue corriendo y mueve los brazos", parado > 60 and p2 < math.max(40, p0 + 25) and b2 > 90, `rodilla {math.floor(parado)}° / {math.floor(p2)}° (corriendo sin remate {math.floor(p0)}°), brazo {math.floor(b2)}°`)
 
 -- …y si empieza parado y a medio gesto echa a correr, las piernas se van con él: no resbala agachado
 ponte(X, Z)

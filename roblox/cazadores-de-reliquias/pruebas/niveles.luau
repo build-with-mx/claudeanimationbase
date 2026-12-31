@@ -149,7 +149,8 @@ revisar("Rework I pega 15% más; Rework II, 30% y un remate", n1 > n0 and math.a
 local h = Hab.Familias.Martillo.habilidades[2]
 local borde = h.radio + 1 + h.radio * 0.05 -- fuera del ataque normal, dentro del Rework I
 revisar("Con rework el área crece 10%", pegar("Martillo", 2, 0, borde) == 0 and pegar("Martillo", 2, 1, borde) > 0)
-local sin, atras, pasan = {}, {}, 0
+local sin, atras, pasan, embisten = {}, {}, 0, 0
+for _, f in Hab.Orden do for i = 2, 4 do if Hab.Familias[f].habilidades[i].forma == "embestida" then embisten += 1 end end end
 local visto
 M.lanzarEn(j, function() M.servicios.ReplicatedStorage.Remotos.Efecto.OnClientEvent:Connect(function(que, d) if que == "remate" then visto = d end end) end)
 for _, f in Hab.Orden do for i = 2, 4 do
@@ -169,7 +170,7 @@ for _, f in Hab.Orden do for i = 2, 4 do
 		table.insert(atras, `{f}{i} no embiste`)
 	end
 end end
-revisar("Los 42 ataques especiales rematan con Rework II", #sin == 0, table.concat(sin, " "))
-revisar("Quien embiste ve su remate enfrente, aunque el vencido quede atrás", #atras == 0 and pasan == 11, `{pasan} embisten. {table.concat(atras, " · ")}`)
+revisar(`Los {3 * #Hab.Orden} ataques especiales rematan con Rework II`, #sin == 0, table.concat(sin, " "))
+revisar("Quien embiste ve su remate enfrente, aunque el vencido quede atrás", #atras == 0 and pasan == embisten and pasan > 0, `{pasan} embisten. {table.concat(atras, " · ")}`)
 Combate.quitar(blanco)
 fin()

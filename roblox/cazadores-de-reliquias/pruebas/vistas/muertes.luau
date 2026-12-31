@@ -1,4 +1,4 @@
--- Las nueve formas de caer. (--dato cual=Espada,Hielo para ver sólo ésas)
+-- Las formas de caer. (--dato cual=Espada,Hielo para ver sólo ésas)
 vestir()
 M.iniciar(FUENTES)
 M.avanzar(1)
@@ -9,7 +9,7 @@ robot(a) robot(b)
 M.avanzar(4)
 M.workspace.CurrentCamera.ViewportSize = { X = 400, Y = 280 }
 local ea, eb = J.estado(a), J.estado(b)
-for _, f in string.split(M.datos.cual or "Espada,Martillo,Runas,Maldicion,Fuego,Hielo,Rayo,Sombra,Alba,Cosmos", ",") do
+for _, f in string.split(M.datos.cual or "Espada,Martillo,Runas,Maldicion,Fuego,Hielo,Rayo,Sombra,Alba,Cosmos,Marea", ",") do
 	M.grabando = false
 	teletransportar(a, -60, 300) teletransportar(b, -48, 300)
 	mirar(a, v3(0, 3, 300)) mirar(b, v3(-100, 3, 300))

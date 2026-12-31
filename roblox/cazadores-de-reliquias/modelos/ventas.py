@@ -1,6 +1,6 @@
 """Los dibujos de lo que se vende con Robux (512 x 512), como salen en la ventana de compra: Roblox los recorta en circulo.
 
-    python ventas.py <carpeta de los dibujos> <Iconos.png de 384 x 384> <salida>
+    python ventas.py <carpeta de los dibujos> <Iconos.png de 32 por casilla> <salida>
 
 Cada cosa lleva el icono que ya tiene en el juego (iconos.py), ampliado x11, sobre un resplandor del color de su jefe. Los dos pases son
 los de pases.py con el marco redondo. Los nombres son las claves de src/shared/Ventas.luau: los busca herramientas/tienda.py.
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     celdas = {x["nombre"]: x["celda"] for x in json.loads((AQUI / "datos/iconos_lista.json").read_text("utf-8"))}
 
     def icono(nombre):
-        x, y = celdas[nombre] % 12 * 32, celdas[nombre] // 12 * 32
+        x, y = celdas[nombre] % 16 * 32, celdas[nombre] // 16 * 32  # 16 por renglón, como en iconos.py
         return lamina.crop((x, y, x + 32, y + 32))
 
     for i in (1, 2, 3):

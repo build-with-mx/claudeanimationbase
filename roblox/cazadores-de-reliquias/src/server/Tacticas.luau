@@ -20,6 +20,7 @@ export type Enemigo = {
 	objetivo: Player?, paseo: Vector3, ocupado: number, -- hasta cuándo está atacando
 	ataca: number, golpes: number, -- hasta cuándo le toca su turno de pegar, y cuántos lleva
 	listo: number, empuje: Vector3, empujeHasta: number, vuelo: number, -- vuelo: cuándo lo levantaron por los aires
+	ultima: string?, -- la última reliquia que lo golpeó
 	-- jefe
 	persigue: number, callado: number, -- cuánto lleva detrás de alguien sin alcanzarlo, y hasta cuándo no vuelve a gruñir
 	turno: number, carga: Vector3?, cargaHasta: number, cargaTiempo: number, cargaVel: number, cargaAncho: number, cargados: { [Combate.Entidad]: boolean }, vistos: { [Player]: boolean }, vacio: number, recupera: boolean,

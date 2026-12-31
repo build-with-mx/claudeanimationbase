@@ -115,7 +115,7 @@ if parte == "una" then
 	M.pulsar(c, "Menu") M.avanzar(0.6) M.tocarNombre(c, "Guia") M.avanzar(0.8)
 	local esta = 0
 	for _, x in c.PlayerGui.Menu:GetDescendants() do
-		if x.ClassName == "TextLabel" then for _, n in Lista[#Lista] do if x.Text == n.titulo then esta += 1 end end end
+		if x.ClassName == "TextLabel" then for _, n in Lista[#Lista] do if x.Text == n.texto then esta += 1 end end end
 	end
 	revisar("En la Guía se puede volver a leer", esta == #Lista[#Lista], esta)
 	-- quien hizo el juego, probando con todo al máximo: al volver a su partida tampoco le sale otra vez

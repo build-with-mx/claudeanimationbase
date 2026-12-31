@@ -221,7 +221,7 @@ local eva, fer = ana, beto -- siguen dentro: se les deja como recién llegados d
 local e, ef = J.estado(eva), J.estado(fer)
 for _, x in { e, ef } do
 	x.partida.nivel, x.partida.equipo, x.partida.puesto = 30, {}, { cabeza = "", hombros = "", espalda = "" }
-	x.partida.runas, x.partida.ranuras = {}, { "", "", "" }
+	x.partida.runas, x.partida.ranuras, x.partida.mascota = {}, { "", "", "" }, "" -- sin mascota: ésa también suma (ver pruebas/mascotas)
 	enServidor(function() J.cambiaronRunas(x) end)
 end
 teletransportar(fer, 0, 20)

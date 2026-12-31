@@ -306,6 +306,45 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 		Vfx.estrella(d.centro + ARRIBA * 4, 9, BLANCO, 0.3)
 		suelta("FxPluma", d.centro + ARRIBA * 3, ARRIBA, 8, BLANCO, d.c1, 1.4, 8, 2)
 	end },
+	agua = { pose = "MuerteAgua", f = function(d)
+		local espuma = d.c2:Lerp(BLANCO, 0.5)
+		local raiz = d.personaje:FindFirstChild("HumanoidRootPart")
+		local h = silueta(d.personaje, d.c1, 0.35, 0.6)
+		-- un anillo de agua se cierra a sus pies y de ahí sale la burbuja que lo levanta
+		Vfx.piso("FxOndas", d.pie, 8, 2, 0.35, d.c1, { brillo = 1.6, alfa = { 0.7, 0.1, 0.5 } })
+		Vfx.motas("FxSalpica", CFrame.new(d.pie + ARRIBA), { n = 5, color = d.c1, color2 = espuma, area = V(4, 0.4, 4), tam = { 2, 4.6, 3.6 }, vida = { 0.3, 0.5 }, vel = { 3, 9 }, abre = 50, giro = { -20, 20 }, brillo = 1.5, suma = 0.35 })
+		sonido("chorro", d.centro, 1.1)
+		local total = 1.62
+		local bola = Vfx.cuerpo("GotaMarA", espuma, nil, d.c1, 0.55)
+		durante(total, function(f)
+			if f >= 1 then
+				Vfx.quita(bola)
+				return
+			end
+			local s = f * total
+			local donde = if raiz and raiz:IsA("BasePart") then raiz.Position else d.centro
+			local sube = 5.4 * math.min(1, s / 1.3) ^ 0.8
+			local k = 2.9 * math.min(1, s / 0.3) * (1 + math.sin(s * 9) * 0.04)
+			Vfx.colocar(bola, CFrame.new(donde + ARRIBA * sube) * A(s * 0.5, s * 0.8, 0), V(k, k * (1.04 - math.sin(s * 9) * 0.04), k))
+		end)
+		Vfx.motas("Burbuja", CFrame.new(d.pie + ARRIBA), { cada = 16, dura = total - 0.2, color = espuma, color2 = d.c1, area = V(4.4, 1, 4.4), tam = { 0.4, 1, 0.7 }, vida = { 0.8, 1.4 }, vel = { 3, 7 }, abre = 16, sube = 5, brillo = 1.6, suma = 0.4 })
+		Vfx.espiral(d.pie, 4, 2.4, 6, 2, 1.4, d.c1, d.c2, 0.9, { entra = 0.8, suma = 0.4 })
+		sonido("burbujas", d.centro, 1)
+		task.wait(total)
+		-- truena y se hace agua
+		local arriba = d.centro + ARRIBA * 5.4
+		animar(h, 0.05, { FillTransparency = 1 })
+		deshacer(d.personaje, 0)
+		Vfx.vuelan({ "GotaMarB", "GotaMarC" }, arriba, 9, 6, 0.55, 1.2, { piso = d.pie.Y })
+		Vfx.motas("FxSalpica", CFrame.new(arriba), { n = 6, color = d.c1, color2 = espuma, area = V(2, 2, 2), tam = { 3, 7, 6 }, vida = { 0.3, 0.5 }, vel = { 6, 16 }, abre = 180, giro = { 0, 360 }, brillo = 1.6, suma = 0.4 })
+		Vfx.halo(arriba, 11, d.c1, 0.35, 1.1)
+		sonido("salpica", arriba, 1.2)
+		sonido("burbujas", arriba, 1.5, 0.8)
+		task.wait(0.38) -- llueve lo que quedó
+		Vfx.piso("FxOndas", d.pie, 2, 9, 0.8, espuma, { brillo = 1.6, alfa = { 0, 0.1, 0.5, 1 } })
+		Vfx.motas("FxSalpica", CFrame.new(d.pie + ARRIBA * 0.6), { n = 5, color = d.c1, color2 = espuma, area = V(6, 0.3, 6), tam = { 1.6, 3.6, 2.8 }, vida = { 0.3, 0.5 }, vel = { 2, 6 }, abre = 40, giro = { -20, 20 }, brillo = 1.5, suma = 0.35 })
+		sonido("salpica", d.pie, 0.8, 0.8)
+	end },
 	cosmos = { pose = "MuerteCosmos", f = function(d)
 		local hoyo = d.centro + ARRIBA * 4.6
 		local traga = 1.24
@@ -335,7 +374,7 @@ local MUERTES: { [string]: { pose: string, f: (Caida) -> () } } = {
 }
 local CUAL: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "piedra", Maldicion = "piedra", Fuego = "ceniza",
-	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos",
+	Hielo = "hielo", Rayo = "rayo", Sombra = "sombra", Guadana = "sombra", Alba = "luz", Arco = "luz", Cosmos = "cosmos", Dagas = "corte", Marea = "agua",
 }
 -- Del color del golpe que lo venció: con `rework` de los que cambian de color, el segundo de esa reliquia.
 function Escenas.caida(personaje: Model, familia: string?, pos: Vector3, rework: number?)

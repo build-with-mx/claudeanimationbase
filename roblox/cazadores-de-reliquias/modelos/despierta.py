@@ -47,6 +47,11 @@ TONOS = {
     'Martillo': [(entre(0, 110, .10), ['#5a1690', '#8a34f0', '#b86cff', '#e0a8ff', '#fbe8ff']), (entre(80, 110, .04, .9), ['#f0dcff', '#fdf2ff'])],
     # el alba ya es cielo de día: azul, con su oro y su blanco
     'Alba': [(entre(300, 40, .07, 0, .8), ['#141a5c', '#2c50d0', '#4aa2ff', '#8cdcff'])],
+    # el caparazón tornasol: del turquesa al violeta, y el oro se vuelve menta
+    'Dagas': [(entre(60, 125, .06), ['#0a3a3c', '#12907e', '#36e0b8', '#a4ffe4', '#f2fffa']),
+              (entre(150, 240, .02), ['#180a3e', '#4a1cae', '#8a44f6', '#bc84ff', '#ecd8ff', '#fbf4ff'])],
+    # el agua del abismo: verde que brilla, sobre un fondo violeta
+    'Marea': [(entre(160, 285, .015), [(.24, '#160a3c'), (.40, '#3a2296'), (.58, '#1e8c86'), (.76, '#38e2a8'), (.88, '#a2ffd8'), (.97, '#f0fff8'), (1, '#ffffff')])],
     # del sol a la luna llena: plata y violeta
     'Arco': [(entre(180, 230, .03), ['#1a0a44', '#5a24c0', '#9a5cff']),
              (entre(50, 120, 0, .78), [(.80, '#8fa4e8'), (.88, '#c3d2ff'), (.95, '#eef3ff'), (1, '#ffffff')])],

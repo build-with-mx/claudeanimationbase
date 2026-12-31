@@ -15,6 +15,7 @@ local Botin = require(Compartido:WaitForChild("Botin"))
 local Firme = require(Compartido:WaitForChild("Firme"))
 local Habilidades = require(Compartido:WaitForChild("Habilidades"))
 local Iconos = require(Compartido:WaitForChild("Iconos"))
+local Mascotas = require(Compartido:WaitForChild("Mascotas"))
 local Rumbo = require(Compartido:WaitForChild("Rumbo"))
 local Runas = require(Compartido:WaitForChild("Runas"))
 local Sitios = require(Compartido:WaitForChild("Sitios"))
@@ -1091,13 +1092,18 @@ local function premio(dibujo: string, icono: string, nombre: string, sub: string
 		end,
 	})
 end
--- `clave`: una reliquia ("Fuego|3"), una pieza de equipo ("espalda|JefeGuerra") o una runa en su nivel ("runa|JefePiedra|2").
+-- `clave`: una reliquia ("Fuego|3"), una pieza de equipo ("espalda|JefeGuerra"), una runa en su nivel ("runa|JefePiedra|2") o una mascota
+-- ("mascota|JefePiedra|1").
 function Interfaz.botin(clave: string, repetida: boolean, origen: string)
 	local deRuna, nivel = string.match(clave, "^runa|(%a+)|(%d)$")
+	local cria = string.match(clave, "^mascota|(%a+)|%d$")
 	local familia, rareza = Botin.leer(clave)
 	if deRuna and nivel and Runas.Todas[deRuna] then
 		local runa, n = Runas.Todas[deRuna], tonumber(nivel) :: number
 		premio(Iconos.runa(deRuna), runa.icono, Runas.titulo(deRuna, n), Runas.texto(deRuna, n), runa.color, true)
+	elseif cria and Mascotas.Todas[cria] then
+		local m = Mascotas.Todas[cria]
+		premio(m.modelo, "🐾", m.nombre, `Tu mascota nueva · {Mascotas.texto(cria, 1)}`, m.color, true)
 	elseif familia then
 		if origen == "Arma escondida" then
 			return -- la escena de sacarla ya la presenta

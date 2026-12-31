@@ -55,6 +55,42 @@ if not parte or parte == "vueltas" then
 	a = M.entrar("Ana", 7) M.avanzar(6)
 	revisar("Salir y volver enseguida no recupera una partida vieja", J.estado(a) and J.estado(a).partida.monedas == 1234, J.estado(a) and J.estado(a).partida.monedas)
 	M.salir(a) M.avanzar(3)
+	-- la guardó una versión más nueva del juego y hubo que regresar a ésta: lo que no conoce se aparta, y la que sí lo conozca lo encuentra
+	do
+		local Hab = M.modulo("ReplicatedStorage/Compartido/Habilidades")
+		local mucha = Config.expHasta(30)
+		M.almacen.Reliquias_v1.User_9 = { datos = {
+			version = 9, nivel = 20, mision = 5, novedades = 99, monedas = 10, arma = "Futura", poder = "", reliquias = { Espada = 3, Futura = 6 },
+			experiencia = { Espada = 40, Futura = mucha }, abiertos = { Espada = 1, Futura = 3 }, reworks = { Espada = { 0, 0, 0, 0 }, Futura = { 2, 1, 0, 0 } }, finales = { PaseFuturo = true },
+			vencidos = { JefePiedra = 2, JefeFuturo = 4 }, runas = { JefePiedra = 1, JefeFuturo = 2 }, faltas = { JefeFuturo = 3 }, equipo = { ["cabeza|JefePiedra"] = true, ["cabeza|JefeFuturo"] = true },
+		} }
+		local fallan = {}
+		for vuelta = 1, 2 do
+			local c = M.entrar("Caro", 9) M.avanzar(6)
+			local p = J.estado(c) and J.estado(c).partida
+			if not p or p.arma ~= "Espada" or p.reliquias.Futura or p.vencidos.JefeFuturo or p.runas.JefeFuturo or p.reliquias.Espada ~= 3 or p.vencidos.JefePiedra ~= 2 then table.insert(fallan, `vuelta {vuelta}`) end
+			M.salir(c) M.avanzar(3)
+		end
+		revisar("Lo que esta versión no conoce no se usa", #fallan == 0, table.concat(fallan, ", "))
+		local d = M.almacen.Reliquias_v1.User_9.datos
+		local x = d.ajenas or {}
+		revisar("…pero tampoco se pierde", x.reliquias and x.reliquias.Futura == 6 and x.experiencia.Futura == mucha and x.abiertos.Futura == 3 and table.concat(x.reworks.Futura) == "2100" and x.finales.PaseFuturo == true
+			and x.vencidos.JefeFuturo == 4 and x.runas.JefeFuturo == 2 and x.faltas.JefeFuturo == 3 and x.equipo["cabeza|JefeFuturo"] == true and x.reliquias.Espada == nil and x.vencidos.JefePiedra == nil)
+		Hab.Familias.Futura = table.clone(Hab.Familias.Martillo)
+		table.insert(Hab.Orden, "Futura")
+		local q = Datos.normalizar(d)
+		revisar("…y la versión que sí lo conoce lo encuentra", q.reliquias.Futura == 6 and q.experiencia.Futura == mucha and q.abiertos.Futura >= 3 and table.concat(q.reworks.Futura) == "2100"
+			and q.ajenas ~= nil and q.ajenas.reliquias == nil and q.ajenas.reworks == nil and q.ajenas.vencidos.JefeFuturo == 4, `{q.reliquias.Futura} / {q.experiencia.Futura} / {table.concat(q.reworks.Futura or {})}`)
+		Hab.Familias.Futura = nil
+		table.remove(Hab.Orden)
+		local malos = 0
+		for _, y in { "basura", 7, { reliquias = 5 }, { reliquias = { "a", "b" } }, { reliquias = { Futura = "x", Otra = 1 / 0, Mala = -3, Nula = 0 / 0, Cero = 0 }, reworks = { Futura = { "a" }, Otra = 4, Mala = {} } }, { reliquias = { [string.rep("a", 60)] = 3 } } } do
+			local r = Datos.normalizar({ version = 9, nivel = 6, reliquias = { Espada = 2 }, ajenas = y })
+			if r.reliquias.Espada ~= 2 or (r.ajenas and r.ajenas.reliquias) then malos += 1 end
+		end
+		revisar("Con basura en lo apartado abre igual", malos == 0, malos)
+		revisar("A quien no trae nada raro no se le aparta nada", Datos.nueva().ajenas == nil and Datos.normalizar({ version = 9, nivel = 6, reliquias = { Espada = 2, Hielo = 3 }, vencidos = { JefePiedra = 1 } }).ajenas == nil)
+	end
 	-- otro servidor tiene la partida
 	M.almacen.Reliquias_v1.User_8 = { datos = { monedas = 50, nivel = 4 }, candado = { servidor = "otro", hora = M.HORA0 + M.tiempo() } }
 	local b = M.entrar("Beto", 8) M.avanzar(40)

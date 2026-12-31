@@ -83,7 +83,7 @@ if parte == "reglas" then
 	callar()
 	presta(d, a, 50)
 	x = p(a)
-	revisar("Se le puede cambiar por el máximo", x.nivel == 50 and atr(a, "Prestado") == 50 and x.reliquias.Lanza == Botin.FINAL and x.atributos.Vida == Config.TopeAtributo and x.vencidos.JefeDios == 1 and texto(x.antes) == antes)
+	revisar("Se le puede cambiar por el máximo", x.nivel == 50 and atr(a, "Prestado") == 50 and x.reliquias.Lanza == Botin.FINAL and x.atributos.Vida == Config.TopeAtributo and (x.vencidos.JefeDios or 0) > 0 and texto(x.antes) == antes)
 	revisar("…y puede cruzar la puerta del último jefe", Config.sello(a, "JefeDragon") and Config.sello(a, "JefeAlba"))
 	-- lo que compre con Robux va a su partida de verdad
 	local v = M.modulo("ReplicatedStorage/Compartido/Ventas")

@@ -429,7 +429,7 @@ end
 
 local ESTILO: { [string]: string } = {
 	Espada = "corte", Dragon = "corte", Lanza = "golpe", Martillo = "golpe", Runas = "golpe", Fuego = "ceniza", Hielo = "hielo", Rayo = "rayo",
-	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos",
+	Maldicion = "arena", Alba = "luz", Arco = "luz", Sombra = "vacio", Guadana = "vacio", Cosmos = "cosmos", Dagas = "corte", Marea = "agua",
 }
 local function romper(c: Cuerpo, familia: string, rework: number)
 	local c1, c2 = Habilidades.colores(familia, rework)
@@ -519,6 +519,19 @@ local function romper(c: Cuerpo, familia: string, rework: number)
 		for _, t in trozos do
 			t.v *= 0.18
 			t.espera = math.clamp(1 - (t.cf.Y - pie.Y) / (7 * k), 0, 1) * 0.35
+		end
+	elseif estilo == "agua" then -- se vuelve agua y se derrama
+		pintar(trozos, f.color, 0.85, Enum.Material.Glass)
+		Vfx.motas("Burbuja", CFrame.new(centro), { n = 10, color = f.color2, color2 = Color3.new(1, 1, 1), area = Vector3.new(4, 6, 4) * k, tam = { 0.5 * k, 1.2 * k, 0.8 * k }, vida = { 0.5, 1.1 }, vel = { 1, 5 * k }, abre = 180, sube = 7, brillo = 1.4, suma = 0.3 })
+		Dibujo.sonido("chorro", centro, 1.2, 0.9)
+		task.delay(0.34, function()
+			Vfx.motas("FxSalpica", CFrame.new(pie + Vector3.new(0, 1.2 * k, 0)), { n = 5, color = f.color, color2 = f.color2, area = Vector3.new(4, 0.4, 4) * k, tam = { 2 * k, 5 * k, 4 * k }, vida = { 0.3, 0.55 }, vel = { 2, 8 * k }, abre = 60, giro = { -20, 20 }, brillo = 1.5, suma = 0.35 })
+			Vfx.piso("FxOndas", pie, 2 * k, 8 * k, 0.9, f.color2, { brillo = 1.6, alfa = { 0, 0.1, 0.5, 1 } })
+			Dibujo.sonido("salpica", pie, 1, 1.1)
+		end)
+		for _, t in trozos do
+			t.v = Vector3.new(t.v.X * 0.35, t.v.Y * 0.1, t.v.Z * 0.35)
+			t.espera = math.clamp(1 - (t.cf.Y - pie.Y) / (7 * k), 0, 1) * 0.12
 		end
 	elseif estilo == "luz" then -- se vuelve luz y asciende
 		pintar(trozos, f.color, 0.85, NEON)
@@ -1363,7 +1376,7 @@ function Visuales.iniciar()
 		end
 	end)
 
-	for _, nombre in { "Armas", "Equipo" } do
+	for _, nombre in { "Armas", "Armas2", "Equipo" } do
 		task.spawn(function()
 			local kit = Paisaje.recibir(nombre)
 			if kit then

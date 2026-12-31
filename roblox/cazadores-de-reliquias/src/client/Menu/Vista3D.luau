@@ -1,13 +1,16 @@
 --!strict
--- Vistas en 3D dentro del menú: tu personaje con lo que lleva puesto, un arma sola o el cofre que se abre. Son copias quietas dentro de un
--- ViewportFrame: se hacen al abrir y se destruyen al cerrar. Lo único que se mueve es la cámara (y la tapa del cofre).
+-- Vistas en 3D dentro del menú: tu personaje con lo que lleva puesto, un arma sola, el cofre que se abre o una cría viva. Son copias dentro de
+-- un ViewportFrame: se hacen al abrir y se destruyen al cerrar. Se mueven la cámara, la tapa del cofre y la cría.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Config"))
+local Mascotas = require(ReplicatedStorage:WaitForChild("Compartido"):WaitForChild("Mascotas"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
+local Crias = require(script.Parent.Parent:WaitForChild("Crias"))
 local Modelos = require(script.Parent.Parent:WaitForChild("Modelos"))
+local Titere = require(script.Parent.Parent:WaitForChild("Titere"))
 
 local yo = Players.LocalPlayer
 local Vista3D = {}
@@ -299,6 +302,56 @@ function Vista3D.cofre(l: Kit.Limpia, padre: Instance, x: number, y: number, w: 
 		for _, x in piezas do
 			x.p.CFrame = if x.tapa then cf * gira * x.base else cf * x.base
 		end
+	end
+end
+
+-- Una cría en su pedestal, viva: respira, mira alrededor y de vez en cuando enseña cómo pega. Mientras más nivel, más grande se ve. `pies`: a
+-- cuántos puntos de la orilla de abajo pisa. Contesta con qué pedirle que festeje. nil si su cuerpo todavía no llega completo.
+function Vista3D.cria(l: Kit.Limpia, padre: Instance, x: number, y: number, w: number, h: number, jefe: string, nivel: number, pies: number): ((que: string) -> ())?
+	local ficha = Mascotas.Todas[jefe]
+	local carpeta = ReplicatedStorage:FindFirstChild("Cuerpos")
+	local molde = if carpeta then carpeta:FindFirstChild(ficha.modelo) else nil
+	if not molde or not molde:IsA("Model") or molde:GetAttribute("Piezas") ~= #molde:GetChildren() then
+		return nil
+	end
+	local papel = Crias.papel(ficha.modo, ficha.ataque)
+	local m, t = Crias.armar(molde, ficha.alto, Mascotas.crece(nivel), papel.andar)
+	local partes: { BasePart }, cfs: { CFrame } = {}, {}
+	local function paso(dt: number)
+		table.clear(partes)
+		table.clear(cfs)
+		Titere.paso(t, CFrame.new(0, ficha.sube * 0.6, 0), 0, dt, partes, cfs)
+		for i, p in partes do
+			p.CFrame = cfs[i]
+		end
+	end
+	paso(1 / 60)
+	-- la cámara se pone para que quepa la más grande que puede llegar a ser
+	local falta = Mascotas.crece(Mascotas.Maximo) / Mascotas.crece(nivel)
+	local ancho, alto = 0, 0
+	for _, p in partes do
+		local r = p.Size.Magnitude * 0.42
+		ancho = math.max(ancho, math.abs(p.Position.X) + r, math.abs(p.Position.Z) + r)
+		alto = math.max(alto, p.Position.Y + p.Size.Y / 2)
+	end
+	local mide = math.tan(math.rad(15))
+	local lejos = math.max(alto * falta * 1.12 / (2 * mide * (1 - pies / h)), ancho * falta * 0.94 / (mide * w / h))
+	local sube = lejos * 0.16
+	local baja, inclina = (1 - 2 * pies / h) * mide, math.atan2(sube, lejos)
+	local k = baja * math.sqrt(lejos * lejos + sube * sube) / (math.cos(inclina) - baja * math.sin(inclina))
+	montar(l, padre, x, y, w, h, m, Vector3.new(0, k, 0), lejos, sube, 180 + 26)
+	local sigue, turno = t.reloj + 2.5, 0
+	l.cada(function(dt)
+		if t.reloj > sigue and not t.accion then
+			turno += 1
+			sigue = t.reloj + 4.5
+			Titere.hacer(t, if turno % 3 == 0 then papel.ataca else papel.curiosea[turno % #papel.curiosea + 1], nil, 0.15)
+		end
+		paso(dt)
+	end)
+	return function(que: string)
+		sigue = t.reloj + 4
+		Titere.hacer(t, if que == "feliz" then papel.feliz else papel.ataca, nil, 0.12)
 	end
 end
 

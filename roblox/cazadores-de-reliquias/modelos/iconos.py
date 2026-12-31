@@ -1,4 +1,4 @@
-# Lámina de iconos de pixel art (32x32) para la pantalla del juego: doce por renglón, en el orden de datos/iconos_lista.json.
+# Lámina de iconos de pixel art (32x32) para la pantalla del juego: dieciséis por renglón, en el orden de datos/iconos_lista.json.
 # Se corre:  python -I iconos.py          -> imagenes/Iconos.png, Iconos_hoja.png, Iconos_botones.png
 #            python -I iconos.py a b      -> además imagenes/Iconos_zona.png con las celdas a..b ampliadas
 import json, math, os, sys
@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+COLUMNAS = 16  # la misma que en laminas.py y en src/shared/Iconos.luau
 N = 32
 YY, XX = np.mgrid[0:N, 0:N]
 
@@ -3078,6 +3079,364 @@ def _(L):
     L.p(rect(3, 13, 28, 13) & ala, 'arena', 1)                                    # el canto claro del ala
     L.p(rect(3, 13, 12, 13), 'arena', 2)
 
+# --- mascotas: las crías de los jefes y la huella de su pestaña ---
+def _ojote(L, x, y, w, h, mat, pup=True):
+    """ojo grande de cría: cuadro de color con contorno, pupila oscura y brillo blanco arriba a la izquierda"""
+    m = rect(x, y, x + w - 1, y + h - 1)
+    L.oscuro(dil(m, True) & ~m)
+    L.p(m, mat, 1)
+    L.p(rect(x, y, x + w - 1, y), mat, 2)
+    L.p(rect(x, y + h - 1, x + w - 1, y + h - 1), mat, 0)
+    if pup:
+        L.p(rect(x + 2, y + 1, x + w - 2, y + h - 2), CONT_M, 0)
+    L.p(rect(x + 1, y + 1, x + 2, y + 2), ['ffffff'], 0)
+
+@icono('CriaPiedra')         # Guardiancito: cubito de piedra con musgo, retoño, ojo ámbar en marco de oro y chapetas turquesa
+def _(L):
+    amb = ['c85a14', 'ffa028', 'ffe078', 'ffffff']
+    L.p(rect(6, 26, 11, 29) | rect(20, 26, 25, 29), 'oro', 'b')                                   # los pies
+    cubo = rect(4, 9, 27, 26) & ~rect(4, 9, 4, 9) & ~rect(27, 9, 27, 9) & ~rect(4, 26, 4, 26) & ~rect(27, 26, 27, 26)
+    L.p(cubo, 'arenisca', 'b', cont=True)
+    L.p(cubo & rect(5, 10, 26, 10), 'arenisca', 3)
+    L.p(cubo & (rect(4, 23, 7, 26) | rect(24, 23, 27, 26)), 'oro', 'b', cont=True)                # esquinas de oro
+    mus = poli((4, 9), (27, 9), (27, 12), (24, 11), (22, 14), (19, 11), (16, 13), (12, 11), (9, 14), (7, 11), (4, 13))
+    L.p(mus, 'verde', 'b', cont=True)                                                             # el musgo
+    L.p(rect(15, 5, 16, 9), 'verde', 1, cont=True)                                                # el retoño
+    for h in (poli((15, 6), (10, 2), (8, 4), (12, 7)), poli((16, 6), (21, 2), (23, 4), (19, 7))):
+        L.p(h, 'verde', 'b', cont=True)
+    L.px([(10, 3), (11, 4), (20, 3), (21, 3)], 'verde', 3)
+    L.p(rect(10, 14, 21, 24), 'oro', 'b', cont=True)                                              # el ojo
+    L.p(rect(12, 16, 19, 22), amb, 1); L.p(rect(12, 16, 19, 17), amb, 2)
+    L.p(rect(14, 18, 18, 22), CONT_M, 0)
+    L.p(rect(13, 17, 14, 18), ['ffffff'], 0); L.px([(18, 22)], amb[1])
+    L.p(rect(6, 19, 8, 20) | rect(23, 19, 25, 20), 'turq', 2)                                     # las chapetas
+    L.px([(6, 16), (25, 15)], 'arenisca', 0)
+
+@icono('CriaAlba')           # Albita: espadita viva ladeada, con un ojo rosa, moño, alitas de oro disparejas y hoja ancha de marfil
+def _(L):
+    f = giro(14.5, 11.5, -66)
+    L.p(poli(*f((4, -4.6), (13, -4.6), (19, 0), (13, 4.6), (4, 4.6))), 'marfil', 'b')              # la hoja ancha
+    L.p(poli(*f((5, -4.6), (13, -4.6), (18, -0.5), (5, -0.5))), 'marfil', 2)
+    L.p(poli(*f((5, 0.8), (17, 0.8), (13, 4.6), (5, 4.6))), 'marfil', 1)
+    for u in (7.5, 11):
+        L.p(trazo(f((u, -1), (u + 1.4, 1)), 2), 'rosa', 2)
+    for tip, g in ((( -4, -13), 4.6), ((1, -14), 5), ((5, -12), 4.4)):                             # ala grande (arriba a la izquierda)
+        L.p(trazo(f((1, -4)) + f(tip), g, 2), 'oro', 'b', cont=True)
+    for tip, g in (((-2, 10), 4), ((3, 10.5), 4)):                                                 # ala chica
+        L.p(trazo(f((1, 4)) + f(tip), g, 2), 'oro', 'b', cont=True)
+    mo = f((-6, -3), (-6, 3), (-8.5, 0))
+    L.p(elip(mo[0][0], mo[0][1], 2.6) | elip(mo[1][0], mo[1][1], 2.6), 'rosa', 'b', cont=True)    # el moño
+    L.p(rect(int(mo[2][0]) , int(mo[2][1]), int(mo[2][0]) + 2, int(mo[2][1]) + 2), 'oro', 'b', cont=True)
+    L.p(elip(14.5, 11.5, 6.6), 'oro', 'o', cont=True)                                             # la guarda redonda
+    ojo = elip(14.5, 11.5, 4.3)
+    L.oscuro(dil(ojo) & ~ojo)
+    L.p(ojo, 'rosa', 2); L.p(ojo & (YY > 12), 'rosa', 1)
+    L.p(rect(14, 10, 16, 14), CONT_M, 0)
+    L.p(rect(12, 9, 13, 10), ['ffffff'], 0)
+
+@icono('CriaFaraon')         # Faraoncito: tocado ancho a rayas, carita redonda de oro con ojos verdes enormes, barbita y cuerpecito de vendas
+def _(L):
+    ver = ['0a6a1c', '22d83c', '8cff7a', 'ffffff']
+    car = ['a85a14', 'e89a2a', 'ffc84a', 'fff0a0']
+    L.p(rect(11, 22, 20, 29), 'venda', 'b')                                                       # el cuerpecito
+    L.p(rect(12, 25, 19, 25) | rect(12, 27, 19, 27), 'venda', 0)
+    L.p(rect(7, 25, 9, 27) | rect(22, 25, 24, 27), 'venda', 'b')                                  # las manitas
+    toc = poli((9, 4), (22, 4), (27, 8), (29, 17), (28, 23), (21, 24), (10, 24), (3, 23), (2, 17), (4, 8))
+    L.p(toc, 'oro', 'b', cont=True)
+    L.p(toc & ero(toc) & (((XX <= 8) | (XX >= 23)) & (YY % 4 >= 2) | (YY <= 8) & (XX % 4 >= 2)), 'azulrey', 2)
+    L.p(rect(14, 2, 17, 6), 'oro', 'b', cont=True); L.px([(15, 4), (16, 4)], 'rojo', 2)            # el broche
+    cara = elip(15.5, 15.5, 7.6, 7.4)
+    L.oscuro(dil(cara) & ~cara)
+    L.p(cara, car, 'o')
+    _ojote(L, 9, 12, 5, 6, ver); _ojote(L, 18, 12, 5, 6, ver)
+    L.px([(14, 20), (15, 21), (16, 21), (17, 20)], car[0])
+    L.p(rect(7, 18, 8, 19) | rect(23, 18, 24, 19), 'rojo', 3)
+    L.p(rect(14, 23, 17, 26), 'oro', 'b', cont=True); L.p(rect(14, 24, 17, 24), 'azulrey', 2)     # la barbita
+
+@icono('CriaAutomata')       # Tuerca: cajita de cobre con tapa gris, foquito en la antena, un ojo ámbar enorme y otro chico celeste
+def _(L):
+    amb = ['c85a14', 'ffa028', 'ffe078', 'ffffff']
+    cob = ['5a3420', '9c6234', 'd0964c', 'f4d08a']
+    L.p(rect(8, 27, 13, 29) | rect(18, 27, 23, 29), 'oro', 'b')                                   # los pies
+    L.p(rect(10, 22, 21, 27), cob, 'b')                                                           # el cuerpo
+    L.p(rect(13, 23, 18, 26), 'oro', 'b', cont=True); L.p(rect(15, 24, 16, 25), amb, 2)           # el engrane
+    L.p(rect(2, 19, 7, 25), 'cobre', 'b', cont=True)                                              # el puño grandote
+    L.p(rect(20, 4, 21, 8), 'hierro', 2)                                                          # la antena
+    L.p(rect(19, 2, 22, 4), amb, 'b', cont=True)
+    cab = rect(5, 9, 26, 22) & ~rect(5, 22, 5, 22) & ~rect(26, 22, 26, 22)
+    L.p(cab, cob, 'b', cont=True)
+    L.p(cab & (rect(21, 18, 26, 22) | rect(5, 10, 7, 13)), 'cobre', 1)                            # verdín
+    L.p(rect(4, 7, 27, 10), 'piedra', 'b', cont=True)                                             # la tapa
+    L.p(rect(6, 6, 11, 7), 'verde', 2, cont=True)
+    L.p(rect(7, 11, 17, 21), 'oro', 'b', cont=True)                                               # el ojo grande
+    L.p(rect(9, 13, 15, 19), amb, 1); L.p(rect(9, 13, 15, 14), amb, 2)
+    L.p(rect(11, 15, 15, 19), CONT_M, 0); L.p(rect(10, 14, 11, 15), ['ffffff'], 0); L.px([(15, 19)], amb[1])
+    L.p(rect(20, 13, 24, 17), 'negro', 0)                                                         # el ojo chico
+    L.oscuro(dil(rect(20, 13, 24, 17)) & ~rect(20, 13, 24, 17))
+    L.p(rect(21, 14, 23, 16), ['2a9ad0', '7fe3ff', 'e0fbff'], 1); L.px([(21, 14)], '#ffffff')
+    L.px([(19, 20), (20, 20), (21, 20)], cob[0])
+
+@icono('CriaGuerra')         # Guerrerito: casco morado redondeado con penacho rojo, visor de oro con ojos de ascua, espadita ancha y escudo rojo
+def _(L):
+    obs = ['2a2050', '4a3a86', '6c5ab4', '9a8ad8']
+    asc = ['c83c14', 'ff7a1e', 'ffd250', 'ffffff']
+    f = giro(8, 19, 114)                                                                          # la espadita, inclinada y ancha
+    L.p(poli(*f((0, -2.8), (13, -2.8), (17, 0), (13, 2.8), (0, 2.8))), 'acero', 'b')
+    L.p(trazo(f((6, 0), (13, 0)), 1.4), asc, 1)
+    L.p(rect(8, 27, 13, 29) | rect(17, 27, 22, 29), 'oro', 'b')                                   # los pies
+    L.p(rect(12, 2, 19, 7) & ~rect(12, 2, 12, 2) & ~rect(19, 2, 19, 2), 'rojo', 'b')              # el penacho
+    L.px([(14, 3), (15, 3)], 'rojo', 3)
+    cas = poli((9, 6), (22, 6), (26, 9), (27, 13), (27, 23), (24, 27), (7, 27), (4, 23), (4, 13), (5, 9))
+    L.p(cas, obs, 'b', cont=True)
+    L.p(cas & rect(6, 8, 20, 8), obs, 3)
+    L.p(rect(6, 12, 25, 21), 'oro', 'b', cont=True)                                               # el visor
+    L.p(rect(8, 14, 23, 19), 'negro', 0)
+    for x in (9, 18):
+        L.p(rect(x, 14, x + 4, 19) & ~rect(x, 14, x, 14) & ~rect(x + 4, 19, x + 4, 19), asc, 1)
+        L.p(rect(x + 1, 15, x + 3, 17), asc, 2); L.p(rect(x + 1, 15, x + 2, 16), ['ffffff'], 0)
+    esc = poli((21, 21), (29, 21), (29, 26), (25, 29), (21, 26))                                  # el escudo
+    L.p(esc, 'rojo', 'b', cont=True)
+    L.lin([(23, 23), (25, 25), (27, 23)], 'oro', 2)
+
+@icono('CriaFenix')          # Polluelo de Ceniza: cabezota roja redonda con copete de llama, ojazos oscuros, piquito y pancita gris
+def _(L):
+    fue = ['a02814', 'e04a1c', 'ff7a2a', 'ffb050']
+    cen = ['3a3440', '5a5460', '7c7684', 'a8a2ac']
+    L.p(rect(10, 28, 13, 29) | rect(18, 28, 21, 29), 'oro', 'b')                                  # las patitas
+    L.p(elip(15.5, 23.5, 7.2, 5.4), cen, 'o')                                                     # la pancita de ceniza
+    L.p(rect(14, 24, 17, 26), 'oro', 2)
+    for a in (poli((7, 19), (2, 17), (3, 21), (2, 24), (7, 25)),):                                # las alitas
+        L.p(a, fue, 'b', cont=True); L.p(espejo(a), fue, 'b', cont=True)
+    L.p(poli((12, 7), (13, 2), (16, 5), (19, 2), (21, 5), (19, 8)), ['e04a1c', 'ff9a1e', 'ffd84a', 'fff6b0'], 'b')   # el copete
+    cab = elip(15.5, 13.5, 10.4, 8.6)
+    L.p(cab, fue, 'o', cont=True)
+    for x in (10.5, 20.5):
+        L.p(elip(x, 13.5, 4, 3.8), fue, 3)
+    for x in (9, 19):
+        m = rect(x, 11, x + 3, 15)
+        L.p(m, CONT_M, 0); L.p(rect(x, 11, x + 1, 12), ['ffffff'], 0)
+    pico = poli((13, 15), (18, 15), (17, 19), (15.5, 20), (14, 19))
+    L.p(pico, 'arena', 'b', cont=True)
+    L.px([(6, 10), (7, 9)], fue[3])
+
+@icono('CriaLeviatan')       # Leviatancito: cabezota marina ancha con aletas de picos, cuernitos de coral, ojos celestes y su colita
+def _(L):
+    mar = ['14506a', '1f8098', '3ab0c0', '8ae0e0']
+    cel = ['1a90d0', '2bd9ff', 'b0f4ff', 'ffffff']
+    col = suave([(22, 20), (27, 18), (28, 12), (26, 7)])                                           # la colita
+    L.p(trazo(col, 4.5, 2), mar, 'b')
+    L.p(poli((26, 8), (22, 3), (26, 5), (29, 2), (28, 8)), 'cobre', 'b', cont=True)               # aleta de la cola, en dos picos
+    al = poli((6, 12), (2, 8), (3, 13), (2, 16), (3, 19), (2, 23), (6, 21))                        # la aleta de la izquierda
+    L.p(al, 'cobre', 'b')
+    for x in (9, 19):                                                                             # cuernitos de coral, en ramita
+        L.p(trazo([(x, 9), (x, 5), (x - 2, 2)], 2) | trazo([(x, 6), (x + 2, 3)], 1.6), ['a02c44', 'e0566a', 'ff96a0'], 'b')
+    cab = poli((7, 8), (20, 8), (24, 11), (25, 20), (22, 25), (6, 25), (4, 20), (4, 11))
+    L.p(cab, mar, 'b', cont=True)
+    L.p(cab & rect(7, 9, 19, 9), mar, 3)
+    L.p(rect(12, 9, 16, 12), 'oro', 'b', cont=True); L.p(rect(14, 10, 14, 11), cel, 1)            # el escudito
+    _ojote(L, 6, 13, 6, 6, cel); _ojote(L, 16, 13, 6, 6, cel)
+    qui = poli((5, 21), (24, 21), (22, 26), (18, 28), (10, 28), (6, 26))                           # la quijada
+    L.p(qui, ['4a6a8a', '7a9ab8', 'b4cce0', 'e8f4ff'], 'b', cont=True)
+    L.p(rect(8, 21, 9, 23) | rect(19, 21, 20, 23), ['ffffff'], 0)
+    L.px([(13, 20), (15, 20)], mar[0])
+    L.chispa([(27, 23), (28, 26), (2, 4)], cel[2])
+
+@icono('CriaDragon')         # Dragoncito de Jade: cabezota verde con cuernitos, ojos violeta, bigotes de oro, pancita lila y una alita
+def _(L):
+    vio = ['5a1ea8', 'b45cff', 'e0b4ff', 'ffffff']
+    L.p(poli((20, 22), (27, 15), (29, 17), (29, 25), (26, 23), (24, 26), (21, 25)), 'morado', 'b')   # la alita
+    L.lin([(21, 23), (27, 16)], 'oro', 2)
+    L.p(rect(10, 27, 13, 29) | rect(17, 27, 20, 29), 'oro', 'b')                                  # las patitas
+    L.p(rect(10, 20, 20, 27), 'jade', 'b')                                                        # el cuerpecito
+    L.p(rect(12, 22, 18, 27), ['6a5a9a', '9a8acc', 'c8baf0'], 1); L.p(rect(12, 24, 18, 24) | rect(12, 26, 18, 26), ['6a5a9a'], 0)
+    for c in (poli((7, 8), (6, 2), (8, 3), (11, 7)), poli((20, 7), (23, 3), (25, 2), (24, 8))):   # cuernitos, arriba de la cabeza
+        L.p(c, 'marfil', 'b')
+    cab = poli((8, 6), (23, 6), (26, 9), (27, 17), (24, 21), (7, 21), (4, 17), (5, 9))
+    L.p(cab, 'jade', 'b', cont=True)
+    L.p(cab & rect(8, 7, 20, 7), 'jade', 3)
+    L.p(rect(14, 4, 17, 6), ['4ab890', '8fe8c0', 'd0fff0'], 'b', cont=True)                       # la melenita menta
+    _ojote(L, 6, 10, 6, 6, vio); _ojote(L, 19, 10, 6, 6, vio)
+    hoc = rect(12, 14, 19, 21)
+    L.p(hoc, ['17907a', '2bc8a0', '7ae8c4', 'd0fff0'], 'b', cont=True)                             # el hociquito
+    L.p(rect(13, 16, 14, 17) | rect(17, 16, 18, 17), 'jadeosc', 0)
+    L.px([(14, 20), (15, 20), (16, 20), (17, 20)], '#0d5a55')
+    L.p(trazo(suave([(11, 18), (7, 21), (5, 26)]), 1.8, 1), 'oro', 2, cont=True)                  # los bigotes
+    L.p(trazo(suave([(20, 18), (23, 22), (22, 27)]), 1.8, 1), 'oro', 2, cont=True)
+
+@icono('CriaDios')           # Diosecito Olvidado: cabecita de piedra con gorro de oro en escalones, ojos celestes y dos tablillas que flotan a los lados
+def _(L):
+    cel = ['2a9ad0', '7fe8ff', 'd8fbff', 'ffffff']
+    L.p(rect(9, 22, 22, 29), 'piedra', 'b')                                                       # el cuerpecito
+    L.p(rect(9, 22, 22, 23) | rect(9, 28, 22, 29), 'oro', 'b', cont=True)
+    L.p(rect(12, 25, 13, 26) | rect(18, 25, 19, 26), 'negro', 0)
+    L.p(rect(2, 7, 6, 13), 'oro', 'b'); L.p(rect(3, 9, 5, 11), 'negro', 1); L.px([(4, 10)], '#fff2b8')        # las tablillas
+    L.p(rect(25, 12, 29, 18), 'oro', 'b'); L.p(rect(26, 14, 28, 16), 'negro', 1); L.px([(27, 15)], '#fff2b8')
+    L.p(rect(2, 20, 5, 24), 'piedra', 'b'); L.p(rect(3, 21, 4, 22), cel, 1)                       # las manitas sueltas
+    L.p(rect(26, 22, 29, 26), 'piedra', 'b'); L.p(rect(27, 23, 28, 24), cel, 1)
+    cab = rect(8, 10, 23, 21) & ~rect(8, 21, 8, 21) & ~rect(23, 21, 23, 21)
+    L.p(cab, 'piedra', 'b', cont=True)
+    gor = rect(13, 2, 18, 3) | rect(10, 4, 21, 6) | rect(8, 7, 23, 9) | rect(7, 10, 24, 11)       # el gorro en escalones
+    L.p(gor, 'oro', 'b', cont=True)
+    L.p(rect(8, 8, 23, 8), 'bronce', 0)
+    L.p(rect(14, 6, 17, 9), 'negro', 1, cont=True); L.p(rect(15, 7, 16, 8), ['fff2b8'], 0)
+    L.p(rect(7, 5, 9, 7), 'verde', 2, cont=True)                                                  # la matita de musgo
+    _ojote(L, 9, 13, 5, 5, cel); _ojote(L, 18, 13, 5, 5, cel)
+    L.p(rect(15, 15, 16, 20), 'piedra', 2); L.p(rect(14, 19, 17, 20), 'piedra', 2)
+    L.px([(11, 20), (20, 20)], 'rosa', 2)
+
+@icono('Huella')             # huella de patita dorada: almohadilla grande y cuatro deditos
+def _(L):
+    oro4 = ['c8862a', 'ffc83c', 'fff0a0', 'ffffff']
+    alm = elip(15.5, 23, 8.2, 5.6) | elip(10.8, 22, 4.2, 4.2) | elip(20.2, 22, 4.2, 4.2) | elip(15.5, 20, 4.8, 4)
+    partes = [alm, elip(5.6, 13, 3.2, 4), elip(11.6, 7.5, 3.3, 4.4), elip(19.4, 7.5, 3.3, 4.4), elip(25.4, 13, 3.2, 4)]
+    for m in partes:
+        L.p(m, oro4, 'b')
+        L.p(m & ero(m), oro4, 1)
+    L.p(rect(11, 20, 13, 21) | rect(11, 5, 12, 6) | rect(19, 5, 20, 6) | rect(5, 11, 5, 12) | rect(24, 11, 25, 12), oro4, 3)
+    L.p(alm & ~mueve(alm, -1, -1) & ero(alm), oro4, 0)
+
+# --- dagas del escarabajo y reliquia de la marea ---
+TQ = ['0b4a5c', '17a79a', '2ee2cd', 'c2fff4']        # esmalte turquesa, sombra azul petróleo
+ORO5 = ['8f5a1c', 'e0a030', 'ffce54', 'fff4b0']
+MAR = ['0b3f63', '12659a', '1c93c8', '35c0e6']
+MARC = ['35c0e6', '7fe2f5', 'c9f6ff', 'ffffff']
+
+def _escarabajo(L, cx, cy, r, ang=90, patas=True):
+    """escarabajo de oro visto desde arriba; la cabeza apunta hacia ang"""
+    f = giro(cx, cy, ang)
+    if patas:
+        for u, du in ((r * 0.5, r * 0.5), (0, 0), (-r * 0.5, -r * 0.5)):
+            for s in (-1, 1):
+                L.p(trazo(f((u, s * r * 0.5), (u + du, s * (r * 0.76 + 2.2))), 1.4), ORO5, 0)
+    cab = f((r * 1.05, 0))[0]
+    L.p(elip(cab[0], cab[1], max(1.4, r * 0.46)), ORO5, 1)
+    cu = elip(cx, cy, r, r * 0.78, ang)
+    L.p(cu, ORO5, 'o', cont=True)
+    if r >= 3:
+        L.p(trazo(f((-r, 0), (r * 0.3, 0)), 1) & cu, ORO5, 0)                    # donde se juntan las alas
+        L.p(trazo(f((r * 0.3, -r), (r * 0.3, r)), 1) & cu, ORO5, 0)
+
+def _daga(L, esp=False):
+    """daga curva que sube hacia la izquierda: hoja turquesa con lomo de oro (esp = su espejo)"""
+    e = espejo if esp else (lambda m: m)
+    hoja = poli(*(suave([(14, 22), (8, 15), (4, 3)]) + suave([(4, 3), (11, 11), (18, 19)])))
+    L.p(e(hoja), TQ, 1, cont=True)
+    L.p(e(hoja & mueve(hoja, -2, 1)), TQ, 2)
+    L.p(e(trazo(suave([(9, 14), (6, 8)]), 1)), TQ, 3)
+    L.p(e(trazo(suave([(13, 21), (7.5, 14.5), (4, 3)]), 1.8, 1) & dil(hoja)), ORO5, 2)            # el lomo
+    L.p(e(trazo([(17, 22), (21, 28)], 2.6)), 'cuero', 'b', cont=True)
+    L.p(e(trazo([(12.5, 23.5), (19, 18.5)], 2.2)), ORO5, 'b', cont=True)
+    L.p(e(rect(20, 27, 22, 29)), ORO5, 'b', cont=True)
+
+@icono('Dagas')              # Dagas del Escarabajo: dos dagas curvas en V abierta, turquesa con lomo de oro, y el escarabajo en medio
+def _(L):
+    _daga(L, esp=True)
+    _daga(L)
+    _escarabajo(L, 15.5, 9.5, 3.9)
+    L.px([(14, 8), (14, 9)], ORO5[3])
+
+@icono('Dagas2')             # Danza de filos: tres cortes en media luna, cada uno más grande, alrededor de la daga
+def _(L):
+    for r, a0, a1, g in ((6.5, 110, 215, 3.8), (9.8, -30, 80, 4.6), (12.6, 190, 330, 5.4)):
+        pts = arco(15.5, 15.5, r, r, a0, a1)
+        h = len(pts) // 2
+        m = trazo(pts[:h + 1], 1, g) | trazo(pts[h:], g, 1)
+        L.p(m, TQ, 1)
+        L.p(m & ~elip(15.5, 15.5, r - 0.3), TQ, 2)
+        L.p(m & ~elip(15.5, 15.5, r + g / 2 - 1.6), ORO5, 2)
+    f = giro(11.5, 20.5, 50)
+    L.p(poli(*f((3, -2.2), (9.5, -2.2), (13, 0), (9.5, 2.2), (3, 2.2))), TQ, 2, cont=True)
+    L.p(trazo(f((3, -1.8), (9.5, -1.8)), 1), ORO5, 2)
+    L.p(trazo(f((4, 0.6), (10, 0.6)), 1), TQ, 3)
+    L.p(trazo(f((0, 0), (2, 0)), 2), 'cuero', 'b', cont=True); L.p(trazo(f((2.8, -2.4), (2.8, 2.4)), 1.6), ORO5, 2, cont=True)
+
+@icono('Dagas3')             # Vuelo del escarabajo: un escarabajo de oro lanzado en diagonal con una estela turquesa y otra de oro
+def _(L):
+    L.p(trazo(suave([(2, 20), (8, 19), (15, 14)]), 1, 5), TQ, 1)
+    L.p(trazo(suave([(5, 20), (10, 18), (15, 14)]), 1, 2.4), TQ, 2)
+    L.p(trazo(suave([(5, 29), (11, 25), (17, 18)]), 1, 4.4), ORO5, 1)
+    L.p(trazo(suave([(9, 27), (13, 23), (17, 18)]), 1, 2), ORO5, 3)
+    _escarabajo(L, 20, 11.5, 6, ang=40)
+    L.px([(19, 8), (20, 8), (18, 9)], ORO5[3])
+    L.chispa([(3, 25), (2, 16), (9, 29)], TQ[3])
+
+@icono('Dagas4')             # Mil escarabajos: uno grande con las alas abiertas hacia arriba y cuatro chicos alrededor
+def _(L):
+    ala = poli((13, 12), (9, 4), (3, 2), (2, 8), (4, 13), (10, 16))
+    for m in (ala, espejo(ala)):
+        L.p(m, TQ, 'b', cont=True)
+    L.p(trazo([(12, 12), (4, 4)], 1) | trazo([(11, 14), (3, 9)], 1), TQ, 3)
+    L.p(espejo(trazo([(12, 12), (4, 4)], 1) | trazo([(11, 14), (3, 9)], 1)), TQ, 0)
+    _escarabajo(L, 15.5, 13, 5.6)
+    L.px([(13, 10), (13, 11)], ORO5[3])
+    for x, y, a in ((5, 22, 130), (11, 27, 100), (21, 27, 70), (27, 21, 50)):
+        _escarabajo(L, x, y, 2.4, ang=a, patas=False)
+
+@icono('Marea')              # Reliquia de la Marea: caracol de mar de nácar con una gota azul viva en la boca y espuma abajo
+def _(L):
+    nac = ['8a78b0', 'd4c4e4', 'f6eef8', 'ffffff']
+    L.p(poli((3, 3), (8, 4), (6, 8)), nac, 'b')                                                   # la punta
+    for cx, cy, rx, ry in ((8, 8.5, 4, 3.4), (11.5, 13, 6, 5)):                                   # las vueltas de la espira
+        L.p(elip(cx, cy, rx, ry, 35), nac, 'o', cont=True)
+    cu = elip(17, 19, 10, 7.6, 20)
+    L.p(cu, nac, 'o', cont=True)
+    L.p(trazo(arco(17, 19, 8.4, 6, 100, 200), 1) & cu, ['ff707c'], 0)                             # una veta coral
+    L.px([(9, 10), (10, 11), (6, 6)], '#ff707c')
+    boca = elip(20.5, 20, 5.4, 5, 20)
+    L.oscuro(dil(boca) & ~boca)
+    L.p(boca, MAR, 0); L.p(boca & ~mueve(boca, -1, -1), nac, 2)
+    gota = elip(20.5, 21, 2.6, 2.6) | poli((20.5, 16), (22.5, 20), (18.5, 20))
+    L.p(gota, MARC, 0); L.p(gota & ero(gota), MARC, 1); L.px([(19, 20), (20, 19)], '#ffffff')
+    for x, r in ((4, 2.4), (8, 2), (12, 2.6), (17, 2), (22, 2.6), (27, 2.2)):                      # la espuma
+        L.p(elip(x, 28, r, r), MARC, 3)
+    L.p(rect(2, 28, 29, 29), MARC, 2)
+    L.chispa([(27, 22), (3, 22)], MARC[2])
+
+@icono('Marea2')             # Remolino: embudo de agua visto de lado y desde arriba, con un solo brazo gordo que da la vuelta, y espuma
+def _(L):
+    emb = poli((3, 12), (28, 12), (22, 22), (17, 29), (14, 29), (9, 22))
+    L.p(emb, MAR, 'b')
+    for y in (17, 21, 25):
+        L.p(emb & ero(emb) & (trazo([(3, y - 1), (28, y + 1)], 1)), MAR, 3)
+    boca = elip(15.5, 11.5, 13.4, 7.2)
+    L.p(boca, MAR, 2, cont=True)
+    esp = [(15.5 + (1.5 + 10.5 * t) * math.cos(-t * 8.2 + 2.6), 11.5 + (0.8 + 5.4 * t) * math.sin(-t * 8.2 + 2.6)) for t in [i / 60 for i in range(61)]]
+    L.p(trazo(esp, 1, 4.4) & boca, MARC, 1)                                                       # el brazo
+    L.p(trazo(esp, 0.6, 1.8, ini=0.35) & boca, MARC, 3)
+    L.p(rect(13, 11, 18, 12), MAR, 0)
+    for x, y in ((3, 9), (7, 5), (13, 3), (20, 3), (25, 6), (28, 10)):                             # la espuma
+        L.p(rect(x, y, x + 1, y + 1), MARC, 3)
+    L.chispa([(5, 20), (26, 19), (10, 27)], MARC[2])
+
+@icono('Marea3')             # Cabalgar la ola: una ola redonda que avanza a la derecha con la cresta enroscada y rayas de velocidad
+def _(L):
+    ola = poli((5, 29), (6, 22), (10, 14), (15, 8), (21, 5), (26, 7), (29, 12), (28, 17), (25, 19), (25, 14), (22, 11), (18, 13), (17, 19), (20, 25), (27, 29))
+    L.p(ola, MAR, 2)
+    L.p(ola & ~mueve(ola, 3, 0) & (YY > 9), MAR, 1)
+    L.p(poli((18, 13), (22, 11), (25, 14), (25, 19), (22, 21), (19, 20), (17, 19)), MAR, 0)       # el hueco bajo la cresta
+    L.p(trazo(suave([(11, 15), (15, 10), (21, 7), (26, 9), (28, 14), (26, 18)]), 2.6, 3.4), MARC, 3)   # la cresta de espuma
+    L.p(trazo(suave([(9, 22), (12, 16), (16, 12)]), 1.6), MARC, 1)
+    L.p(trazo(suave([(12, 26), (14, 20)]), 1.4), MARC, 0)
+    L.p(rect(25, 19, 26, 20) | rect(23, 22, 24, 23), MARC, 3)
+    L.p(rect(2, 28, 29, 29), MARC, 2)
+    for y, x1 in ((9, 9), (13, 6), (18, 4)):                                                       # la velocidad
+        L.p(rect(2, y, x1, y), MARC, 2)
+
+@icono('Marea4')             # Maremoto: la ola gigante de frente, con la cola de una ballena asomando arriba
+def _(L):
+    cola = poli((14, 16), (14, 9), (7, 7), (3, 3), (10, 3), (15.5, 6), (21, 3), (28, 3), (24, 7), (17, 9), (17, 16))
+    L.p(cola, MAR, 'b')
+    L.p(cola & rect(0, 3, 31, 4), MAR, 2)
+    ola = poli((2, 29), (2, 18), (5, 14), (10, 16), (15.5, 13), (21, 16), (26, 14), (29, 18), (29, 29))
+    L.p(ola, MAR, 2, cont=True)
+    L.p(ola & (YY >= 24), MAR, 1)
+    cre = trazo([(2, 18), (5, 14), (10, 16), (15.5, 13), (21, 16), (26, 14), (29, 18)], 3)
+    L.p(cre, MARC, 3)
+    L.p(mueve(cre, 0, 2) & ola & ~cre, MARC, 1)
+    for x in (6, 12, 19, 25):
+        L.p(trazo([(x, 20), (x - 1, 26)], 1.4), MARC, 0)
+    L.chispa([(5, 9), (26, 10), (11, 11), (20, 11)], MARC[2])
+
 # --- fin ---
 # ================================================================== láminas
 def pinta_icono(nombre):
@@ -3113,22 +3472,22 @@ def principal():
     falta = [it['nombre'] for it in lista if it['nombre'] not in ICONOS]
 
     # la lámina
-    filas = max(it['celda'] for it in lista) // 12 + 1
-    lam = Image.new('RGBA', (12 * N, filas * N), (0, 0, 0, 0))
+    filas = max(it['celda'] for it in lista) // COLUMNAS + 1
+    lam = Image.new('RGBA', (COLUMNAS * N, filas * N), (0, 0, 0, 0))
     for it in lista:
         n = it['celda']
-        lam.paste(Image.fromarray(arte[it['nombre']]), ((n % 12) * N, (n // 12) * N))
+        lam.paste(Image.fromarray(arte[it['nombre']]), ((n % COLUMNAS) * N, (n // COLUMNAS) * N))
     lam.save(os.path.join(sal, 'Iconos.png'))
     a = np.array(lam)
     assert set(np.unique(a[..., 3])) <= {0, 255}
 
     # hoja de revisión x4 con nombres
     Z, PIE = 4, 14
-    hoja = Image.new('RGBA', (12 * N * Z, filas * (N * Z + PIE)), hx('232838') + (255,))
+    hoja = Image.new('RGBA', (COLUMNAS * N * Z, filas * (N * Z + PIE)), hx('232838') + (255,))
     d = ImageDraw.Draw(hoja)
     for it in lista:
         n = it['celda']
-        x, y = (n % 12) * N * Z, (n // 12) * (N * Z + PIE)
+        x, y = (n % COLUMNAS) * N * Z, (n // COLUMNAS) * (N * Z + PIE)
         g = Image.fromarray(arte[it['nombre']]).resize((N * Z, N * Z), Image.NEAREST)
         hoja.alpha_composite(g, (x, y))
         d.text((x + 4, y + N * Z), it['nombre'], fill=(200, 205, 220, 255), font=fuente)

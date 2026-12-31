@@ -75,8 +75,8 @@ for familia, x in Parejo do
 end
 revisar("Lo que empareja a las reliquias es poquito, todas existen y subir de categoría siempre pega más", bien)
 Parejo.Fuego = nil -- los números de abajo, sin ese ajuste
-local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", "Hielo"), dano("Fuego", "Sombra")
-revisar("Fuego: contra fuego / hielo / sombra (entre jugadores la ventaja cuenta la mitad)", n == 20 and v == 23 and d == 18, `{n} / {v} / {d}`)
+local n, v, d = dano("Fuego", "Fuego"), dano("Fuego", Familias.Fuego.fuerteContra), dano("Fuego", Familias.Fuego.debilContra)
+revisar("Fuego: contra fuego / su débil / su fuerte (entre jugadores la ventaja cuenta la mitad)", n == 20 and v == 23 and d == 18, `{n} / {v} / {d}`)
 hum(b).Health = 100
 local rara
 M.lanzarEn("servidor", function() rara = Combate.golpear(ea.entidad, eb.entidad, 40, { familia = "Fuego", rareza = 8, fuerza = 1 }) end)

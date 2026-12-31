@@ -53,7 +53,8 @@ end
 revisar("«Venciste a…» no espera a que termine lo que se estaba leyendo", salio ~= nil and salio < 1.2 and premio, `{salio} {premio}`)
 M.avanzar(6)
 local mal, invisibles, detalles = {}, {}, {}
-for n, f in Hab.Orden do
+for i, f in Hab.Orden do
+	local n = (i - 1) % #Config.Memes + 1 -- hay más reliquias que sonidos de victoria
 	M.lanzarEn(a, function() end)
 	M.remoto(a, "Ajustar", "meme", Config.Memes[n].id) M.avanzar(0.15)
 	local t = caer(f)
@@ -78,7 +79,7 @@ for n, f in Hab.Orden do
 	M.avanzar(3)
 	if not vivo(b) then table.insert(mal, f .. " no reapareció") end
 end
-revisar("Las 14 muertes: el cuerpo se queda en el suelo y reaparece", #mal == 0, table.concat(mal, " "))
+revisar("Las 16 muertes: el cuerpo se queda en el suelo y reaparece", #mal == 0, table.concat(mal, " "))
 revisar("El cuerpo desaparece al final de cada una", #invisibles == 0, table.concat(invisibles, " "))
 revisar("Letreros y el sonido que eligió quien venció, para todos", #detalles == 0, table.concat(detalles, "; "))
 

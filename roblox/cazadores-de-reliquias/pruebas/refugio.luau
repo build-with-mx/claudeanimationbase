@@ -303,6 +303,17 @@ if PARTE == nil or PARTE == "patio" then
 	M.avanzar(6)
 	local _, quieto = tablero()
 	revisar("La última cuenta se queda escrita", antes == quieto, `{antes} → {quieto}`)
+	do -- la cuenta es de lo que pegas tú: el golpe de tu mascota se ve, pero no entra
+		local C = M.modulo("ServerScriptService/Juego/Combate")
+		local muneco
+		for x in C.entidades do if x.practica and plano(x.posicion() - m1.Position).Magnitude < 1 then muneco = x end end
+		M.mandadosHasta()
+		M.lanzarEn("servidor", function() C.golpear(e.entidad, muneco, 50, { rareza = 1, fuerza = 1, con = C.MASCOTA }) end)
+		M.avanzar(1)
+		local pega, cuenta = 0, 0
+		for _, x in M.mandadosHasta() do if x == "dano" then pega += 1 elseif x == "practica" then cuenta += 1 end end
+		revisar("El golpe de tu mascota se ve, pero la cuenta es sólo tuya", pega >= 1 and cuenta == 0, `{pega} golpes y {cuenta} cuentas`)
+	end
 	darReliquia(j, "Espada", 1, 1, 0)
 	M.avanzar(1)
 	teletransportar(j, m1.Position.X, m1.Position.Z + 6) mirar(j, m1.Position) M.avanzar(0.3)

@@ -2249,7 +2249,7 @@ function M.modulo(camino) -- carga un ModuleScript del servidor para las pruebas
 	return entorno(x).require(x)
 end
 local id = 1000
-function M.entrar(nombre, userId)
+function M.entrar(nombre, userId, sinPantalla)
 	id += 1
 	local j = crear("Player", nombre)
 	j.d.p.UserId, j.d.p.DisplayName, j.d.p.LocaleId = userId or id, nombre, idiomaDe(nombre)
@@ -2270,11 +2270,13 @@ function M.entrar(nombre, userId)
 	j.d.zoom = 13
 	j.d.p.CameraMinZoomDistance, j.d.p.CameraMaxZoomDistance = servicios.StarterPlayer.CameraMinZoomDistance, servicios.StarterPlayer.CameraMaxZoomDistance
 	j.d.camara.d.lado = j
-	if not M.sinPortada then
+	if not M.sinPortada and not sinPantalla then
 		for _, x in servicios.ReplicatedFirst:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
 	end
 	lanzarEn("servidor", function() senalDe(Players.d, "PlayerAdded"):Fire(j) end)
-	for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
+	if not sinPantalla then -- para llenar un servidor sin que cada quien cueste lo que una pantalla entera
+		for _, x in ps:GetChildren() do if x.d.clase == "LocalScript" then ejecutar(x, j) end end
+	end
 	M.pasarRecibos(j)
 	return j
 end

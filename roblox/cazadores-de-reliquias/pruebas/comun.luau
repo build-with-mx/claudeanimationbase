@@ -186,7 +186,7 @@ if PAREJAS[M.datos.idioma] then
 			if rara then table.insert(lista, (string.gsub(`{t}  ({donde}: «{rara}»)`, "\n", "\\n"))) end
 		end
 		table.sort(lista)
-		if M.vista then print(`en {comoSeDice}, faltan`, #lista) else revisar("Todo lo que salió en pantalla está en " .. comoSeDice, #lista == 0, #lista) end
+		if M.conFotos then print(`en {comoSeDice}, faltan`, #lista) else revisar("Todo lo que salió en pantalla está en " .. comoSeDice, #lista == 0, #lista) end
 		for _, x in lista do print(`  sin {comoSeDice}: {x}`) end
 	end
 end
@@ -439,7 +439,7 @@ local function dibujado(j)
 end
 local function iconos() -- la lámina y el dibujo suelto de cada arma y poder (los de la barra)
 	local r = { "Iconos" }
-	for _, n in { "Espada", "Lanza", "Martillo", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
+	for _, n in { "Espada", "Lanza", "Martillo", "Dagas", "Alba", "Arco", "Guadana", "Dragon", "Fuego", "Hielo", "Marea", "Rayo", "Runas", "Maldicion", "Sombra", "Cosmos",
 		"PocionVida", "PocionEnergia", "PiedraRegreso", "Amuleto" } do table.insert(r, "Icono_" .. n) end
 	return r
 end
@@ -447,8 +447,8 @@ end
 local CHICOS = { "Saqueador", "Centinela", "Espiritu", "Momia", "Chacal", "Esqueleto", "Brujo", "LoboCristal", "Escarchado", "Alfa" }
 local function vestir(...)
 	local kits, imagenes = {}, { "Llama", "LlamaTinte", "Humo", "Chispa", "Luciernaga", "Sol", "Luna", "Eclipse", "Olas", "Caida", "Burbuja" }
-	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Equipo", "Hielo", "Golpe", "Escombros",
-		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
+	for _, t in { "Plantas", "Selva", "Aldea", "Herrera", "Mercader", "Guardiana", "Maestra", "Cartografo", "Hortelana", "Abuelo", "Cazador", "Hitos", "Rio", "Roja", "Gigantes", "Tumba", "Fortaleza", "Suelos", "Templo", "Alborada", "Riscos", "Ruinas", "Campamento", "Fundicion", "Nido", "Abismo", "Cima", "Atrio", "Puertas", "Glaciar", "Nieve", "Armas", "Armas2", "Equipo", "Hielo", "Golpe", "Escombros",
+		"PoderAlas", "PoderColoso", "PoderCosmos", "PoderDagas", "PoderDivino", "PoderDragon", "PoderFaraon", "PoderFenix", "PoderFuego", "PoderJade", "PoderLuz", "PoderMar", "PoderMarea", "PoderRayo", "PoderRoca", "PoderSegador", "PoderSombra", ... } do
 		if fuente("ServerScriptService/Juego/Fichas/" .. t) then kits[t] = piezasDe(t) end
 	end
 	for _, c in M.CIELOS or {} do

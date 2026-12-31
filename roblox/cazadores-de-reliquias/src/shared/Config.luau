@@ -70,7 +70,7 @@ Config.PvP = {
 	-- duelos entre robots: herramientas/simulador/medir_duelos.py. La que no está aquí se queda igual.
 	Parejo = {
 		Espada = { 1, 0.99 }, Lanza = { 0.92, 0.88 }, Martillo = { 0.88, 0.82 }, Alba = { 0.96, 1.01 }, Arco = { 1.2, 1.4 }, Guadana = { 1.12, 1.41 },
-		Dragon = { 1, 0.83 }, Fuego = { 1.08, 1.24 }, Hielo = { 0.92, 0.82 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.1 },
+		Dragon = { 1, 0.83 }, Dagas = { 1.08, 1.22 }, Marea = { 1.08, 0.97 }, Fuego = { 1.08, 1.24 }, Hielo = { 0.92, 0.82 }, Rayo = { 0.92, 0.92 }, Runas = { 1, 1.1 },
 		Maldicion = { 1.05, 0.88 }, Sombra = { 1, 1.07 }, Cosmos = { 1, 0.91 },
 	} :: { [string]: { number } },
 }
