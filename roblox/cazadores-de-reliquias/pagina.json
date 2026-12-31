@@ -3,8 +3,9 @@
   "descripcion": [
     "Explora ruinas antiguas, consigue reliquias y conviértete en el cazador más temido.",
     "",
-    "⚔️ 14 armas y poderes con 4 ataques cada uno. Se abren y mejoran mientras los usas.",
+    "⚔️ 16 armas y poderes con 4 ataques cada uno. Se abren y mejoran mientras los usas.",
     "🗿 9 jefes gigantes. Cada uno tiene su escenario, su canción y premios que sólo él suelta.",
+    "🐾 Mascotas: vence a un jefe y su cría se va contigo. Te mejora, pelea a tu lado y crece cuando lo vuelves a vencer.",
     "❄️ Valle del Coloso Dormido: una zona de nieve para niveles 20 a 45, con lobos de cristal y un gigante que abre los ojos en su hielo.",
     "🔴 Zona roja: ahí peleas contra otros cazadores. En el resto del mapa ningún jugador te puede pegar.",
     "💎 Cofres, runas, equipo y armas escondidas esperando a alguien digno.",
@@ -19,6 +20,10 @@
     {
       "imagen": "imagenes/portada-leviatan.png",
       "dice": "Un cazador frente al Leviatán en su templo hundido"
+    },
+    {
+      "imagen": "imagenes/portada-mascotas.png",
+      "dice": "Un cazador con su dragoncito de jade al lado, frente al Dragón de Jade, de noche"
     },
     {
       "imagen": "imagenes/portada-valle.png",

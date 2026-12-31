@@ -1,8 +1,10 @@
--- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | valle | icono | carga.
+-- Las portadas y el icono del juego: el cazador frente a un jefe, en su escenario. Dato: escena=duelo | guardian | dragon | leviatan | fenix | dios | valle | mascotas | icono | carga.
 -- Se toman al doble (ESCALA=2) y modelos/pases.py las deja en imagenes/ a su medida.
 local ESCENAS = {
 	guardian = { jefe = "JefePiedra", que = "quieto", t = 1.2, donde = { 4.2, 36 }, cam = { 12, 4, 47 }, mira = { -16, 10, 0 }, campo = 54, reliquia = "Espada", equipo = "JefeAlba" },
 	dragon = { jefe = "JefeDragon", que = "fase", t = 0.74, donde = { 6, 31 }, cam = { 12, 2.6, 42.5 }, mira = { -6, 16.5, 0 }, campo = 60, reliquia = "Espada", equipo = "JefeAlba" },
+	-- con su dragoncito al lado, ya crecido, más lejos de él y más cerca de la cámara que en el juego
+	mascotas = { cria = "CriaDragon", lado = 5, frente = -4.6, jefe = "JefeDragon", que = "fase", t = 0.5, donde = { 5.8, 32 }, cam = { 11.5, 2.2, 44.5 }, mira = { -6.2, 18.1, 0 }, campo = 60, reliquia = "Dagas", equipo = "JefeAlba" },
 	leviatan = { jefe = "JefeLeviatan", que = "fase", t = 0.7, donde = { 5, 33 }, cam = { 12, 3, 45 }, mira = { -6, 13, 0 }, campo = 58, reliquia = "Fuego", equipo = "JefeFaraon" },
 	fenix = { jefe = "JefeFenix", que = "alerta", t = 1.3, donde = { -2.8, 17.5 }, cam = { 7, 4.6, 32.5 }, mira = { -3.5, 12.6, 0 }, campo = 55, reliquia = "Hielo", equipo = "JefeLeviatan" },
 	-- sin la mano de dos dedos (en una foto quieta parece una seña), ni lo que le daría vueltas enfrente
@@ -17,7 +19,12 @@ local ESCENAS = {
 local nombre = M.datos.escena or "guardian"
 local E = ESCENAS[nombre]
 if nombre == "valle" then M.CIELOS = { "Nieve", "Ruinas" } end
-vestir(E.jefe, "JefeLeviatan", E.equipo)
+vestir(E.jefe, "JefeLeviatan", E.equipo, E.cria)
+if E.cria then
+	local f, n = fuente("StarterPlayer/StarterPlayerScripts/Mascotas"), 0
+	f.fuente, n = string.gsub(f.fuente, "local LADO, FRENTE = [%d%.]+, [%d%.%-]+", `local LADO, FRENTE = {E.lado}, {E.frente}`)
+	assert(n == 1, "no se movió a la cría")
+end
 M.iniciar(FUENTES)
 M.avanzar(1)
 local J = M.modulo("ServerScriptService/Juego/Jugadores")
@@ -45,6 +52,12 @@ local function cazador(quien, reliquia, equipo)
 end
 local j = cazador("Ana", M.datos.reliquia or E.reliquia, E.equipo)
 M.workspace.CurrentCamera.ViewportSize = { X = E.ancho or 960, Y = E.alto or 540 }
+if E.cria then
+	local e = J.estado(j)
+	e.partida.vencidos[E.jefe], e.partida.mascota = 15, E.jefe
+	servidor(function() J.cambiaronRunas(e) end)
+	M.avanzar(1)
+end
 local function foto(a, b, de)
 	for _, x in M.workspace:GetDescendants() do -- sin letreros sobre las cabezas
 		if x:IsA("BillboardGui") and x.Name ~= "Estampa" then M.lanzarEn(de or j, function() x.Enabled = false end) end
